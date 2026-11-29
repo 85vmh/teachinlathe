@@ -72,6 +72,11 @@ Rectangle {
                         checked: TouchFeedback.showTouches
                         onToggledTo: function(on) { TouchFeedback.showTouches = on }
                     }
+                    ModelCheckBox {
+                        text: "Show ± as separate keys"
+                        checked: NumpadDialogViewModel.separateSignKeys
+                        onToggledTo: function(on) { NumpadDialogViewModel.separateSignKeys = on }
+                    }
                 }
             }
 

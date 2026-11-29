@@ -43,7 +43,8 @@ NumpadPopup {
     readonly property int optionFontSize: 18
     readonly property int buttonSpacing: 20
 
-    width: 500
+    // the keypad as wide as its digit keys, as in the touch-off dialog
+    width: keypad.keysWidth + leftPadding + rightPadding
     // as high as the numpad mode needs: the title and the keypad - the
     // select mode the same height
     height: topPadding + bottomPadding + titleLabel.implicitHeight + buttonSpacing
@@ -161,6 +162,7 @@ NumpadPopup {
             Layout.fillWidth: true
             Layout.fillHeight: true
             valueType: root.valueType
+            separateSignKeys: root.viewModel.separateSignKeys
             onAccepted: function(value) { root._accept(value) }
         }
     }

@@ -14,6 +14,7 @@ from PyQt6.QtTest import QTest
 
 from teachinlathe.app.touch_feedback import TouchFeedback
 from teachinlathe.core.settings_repository import SettingsRepository
+from teachinlathe.ui.common.touchable_input.numpad_dialog_viewmodel import NumpadDialogViewModel
 
 
 @pytest.fixture(scope="module")
@@ -174,8 +175,10 @@ Item {
 
 
 def test_machine_settings_loads_with_both_preferences(setup):
-    window, feedback, *_ = setup
+    window, feedback, settings, _ini = setup
     qmlRegisterSingletonInstance('TeachInLathe', 1, 0, 'TouchFeedback', feedback)
+    numpad = NumpadDialogViewModel(app_settings=settings)
+    qmlRegisterSingletonInstance('TeachInLathe', 1, 0, 'NumpadDialogViewModel', numpad)
     engine = QQmlEngine()
     package = Path(__file__).resolve().parents[1] / 'src/teachinlathe'
     engine.addImportPath(str(package / 'app'))

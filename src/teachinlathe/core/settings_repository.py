@@ -32,6 +32,8 @@ JOG_SPEED_PERCENTAGE = 'machine.jog.linear-speed-percentage'
 RAPID_PERCENTAGE = 'rapid_speeds.percentage'
 HIDE_POINTER = 'interface.hide-pointer'
 SHOW_TOUCHES = 'interface.show-touches'
+#: The numpads' sign as two keys, "-" and "+", not one "±".
+NUMPAD_SEPARATE_SIGN_KEYS = 'interface.numpad-separate-sign-keys'
 GCODE_PROGRESS_DELAY_MS = 'interface.gcode-progress-delay-ms'
 #: The tool change position the operator set, machine coordinates (X a
 #: radius); none until one is - the INI's TOOL_CHANGE_POSITION is used then.
@@ -86,6 +88,7 @@ class SettingsRepository(QObject):
         return {
             HIDE_POINTER: SettingSpec(default=False, value_type=bool),
             SHOW_TOUCHES: SettingSpec(default=False, value_type=bool),
+            NUMPAD_SEPARATE_SIGN_KEYS: SettingSpec(default=False, value_type=bool),
             GCODE_PROGRESS_DELAY_MS: SettingSpec(
                 default=200, value_type=int, min_value=0, max_value=10000,
                 description='How long generating G-code goes on before its progress '

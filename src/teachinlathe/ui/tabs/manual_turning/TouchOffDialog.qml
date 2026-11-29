@@ -14,6 +14,7 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import theme
 import common.touchable_input
+import TeachInLathe
 
 NumpadPopup {
     id: root
@@ -38,9 +39,8 @@ NumpadPopup {
     // view state: the open dialog sets the Z datum, not the tool's offset
     property bool datum: false
 
-    // as wide as the keypad's digit keys: 3 columns of 100 px, 24 px apart
-    // (NumpadKeypad's keyWidth, buttonSpacing)
-    readonly property int keypadWidth: 3 * keypad.keyWidth + 2 * keypad.buttonSpacing
+    // as wide as the keypad's digit keys
+    readonly property int keypadWidth: keypad.keysWidth
     readonly property int canvasWidth: 460
     readonly property int columnSpacing: 24
 
@@ -102,6 +102,7 @@ NumpadPopup {
                 Layout.preferredWidth: root.keypadWidth
                 Layout.maximumWidth: root.keypadWidth
                 Layout.fillHeight: true
+                separateSignKeys: NumpadDialogViewModel.separateSignKeys
                 onAccepted: function(value) { root._accept(value) }
             }
         }

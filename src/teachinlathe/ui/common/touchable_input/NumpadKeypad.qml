@@ -1,6 +1,9 @@
 // NumpadKeypad.qml — the numeric keypad of the numpad dialogs: the value
-// typed so far beside ← and Clear, a divider, the digits with ± and ".", and
-// Input at the bottom, which sends ``accepted`` with the value.
+// typed so far beside ← and Clear, a divider, the digits with the sign and
+// ".", and Input under them, which sends ``accepted`` with the value. The sign
+// is one "±" key, Input the keypad's width under the digits; or, with
+// ``separateSignKeys``, a "-" key, and a "+" key beside Input on a row of
+// their own.
 //
 // resetTo(value, formatter) starts it on a value, selected: the first key
 // typed replaces it. SmartNumpadDialog has it in its numpad mode; the
@@ -24,14 +27,19 @@ ColumnLayout {
     property bool   bufferSelected: false
     // "int": no decimal point
     property string valueType: ""
+    // the sign as "-" and "+", not "±": the setting (NumpadDialogViewModel's)
+    property bool separateSignKeys: false
 
     // the value typed, and ← and Clear beside it, as tall
     readonly property int displayHeight: 60
-    // the digit keys, ± and "."
+    // the keys under the divider; Input as tall beside "+", lower alone
     readonly property int keyWidth: 100
     readonly property int keyHeight: 80
     readonly property int inputHeight: 70
     readonly property int buttonSpacing: 24
+    // the digits' three columns, end to end: what a dialog makes the keypad
+    // as wide as
+    readonly property int keysWidth: 3 * keyWidth + 2 * buttonSpacing
 
     // what can be typed now: a decimal point (none for an int, one at most),
     // and Input (a number, not "-" or "." alone)
@@ -41,13 +49,15 @@ ColumnLayout {
     signal accepted(string value)
 
     // A key of the computer's keyboard, as the keypad's own: the digits (the
-    // number pad's too), "." or "," for the point, "-" the sign, Backspace,
+    // number pad's too), "." or "," for the point, "-" the sign (as the "-"
+    // key, or "±"), "+" the value positive, Backspace,
     // Delete clearing, Enter as Input. True when it was one of those.
     function _handleKey(event) {
         var text = event.text
         if (text.length === 1 && text >= "0" && text <= "9") { _appendToken(text); return true }
         if (text === "." || text === ",") { if (canTypePoint) _appendToken("."); return true }
-        if (text === "-") { _toggleSign(); return true }
+        if (text === "-") { _minusKey(); return true }
+        if (text === "+") { _makePositive(); return true }
         switch (event.key) {
         case Qt.Key_Backspace: _backspace(); return true
         case Qt.Key_Delete: _clearBuffer(); return true
@@ -100,15 +110,37 @@ ColumnLayout {
         root.bufferSelected = false
     }
 
-    function _toggleSign() {
+    // "-": the value negative - or, with nothing typed, a "-" to type it after
+    function _makeNegative() {
         if (root.buffer.length === 0) {
             root.buffer = "-"
             root.bufferSelected = false
             return
         }
-        root.buffer = root.buffer.charAt(0) === "-"
-                    ? root.buffer.slice(1)
-                    : "-" + root.buffer
+        if (root.buffer.charAt(0) !== "-")
+            root.buffer = "-" + root.buffer
+    }
+
+    // "±": the sign the other way - or, with nothing typed, a "-"
+    function _toggleSign() {
+        if (root.buffer.charAt(0) === "-")
+            _makePositive()
+        else
+            _makeNegative()
+    }
+
+    // the key left of 0, "-" or "±"
+    function _minusKey() {
+        if (root.separateSignKeys)
+            _makeNegative()
+        else
+            _toggleSign()
+    }
+
+    // "+": the value positive
+    function _makePositive() {
+        if (root.buffer.charAt(0) === "-")
+            root.buffer = root.buffer.slice(1)
     }
 
     // a key with an icon - and its text after it, if it has one - the two
@@ -148,6 +180,21 @@ ColumnLayout {
     component GridKey: NumpadButton {
         width: root.keyWidth
         height: root.keyHeight
+    }
+
+    // the key that sends the value
+    component InputKey: IconKey {
+        text: "Input"
+        iconSource: Images.url("numpad_input.svg")
+        iconHeight: 32
+        // green: the main action, as Cycle Start is
+        keyColor: Theme.primary
+        keyPressedColor: Theme.primaryPressed
+        keyDisabledColor: Theme.primaryDisabled
+        keyBorderColor: Theme.primaryPressed
+        textColor: "white"
+        enabled: root.canAccept
+        onClicked: root.accepted(root.buffer)
     }
 
     RowLayout {
@@ -201,7 +248,7 @@ ColumnLayout {
     // in the middle of the keypad
     Grid {
         Layout.alignment: Qt.AlignHCenter
-        Layout.preferredWidth: 3 * root.keyWidth + 2 * root.buttonSpacing
+        Layout.preferredWidth: root.keysWidth
         Layout.preferredHeight: 4 * root.keyHeight + 3 * root.buttonSpacing
         columns: 3
         columnSpacing: root.buttonSpacing
@@ -216,8 +263,9 @@ ColumnLayout {
         }
 
         GridKey {
-            text: "±"
-            onClicked: root._toggleSign()
+            // the minus sign, as wide as "+"
+            text: root.separateSignKeys ? "−" : "±"
+            onClicked: root._minusKey()
         }
         GridKey {
             text: "0"
@@ -231,23 +279,27 @@ ColumnLayout {
         }
     }
 
-    Item {
-        Layout.fillHeight: true
+    // "+" under "-", Input under 0 and "." - as wide as the two
+    Row {
+        visible: root.separateSignKeys
+        Layout.alignment: Qt.AlignHCenter
+        spacing: root.buttonSpacing
+
+        GridKey {
+            text: "+"
+            onClicked: root._makePositive()
+        }
+        InputKey {
+            width: 2 * root.keyWidth + root.buttonSpacing
+            height: root.keyHeight
+        }
     }
 
-    IconKey {
-        Layout.fillWidth: true
+    // under the digits, as wide as their three columns
+    InputKey {
+        visible: !root.separateSignKeys
+        Layout.alignment: Qt.AlignHCenter
+        Layout.preferredWidth: root.keysWidth
         Layout.preferredHeight: root.inputHeight
-        text: "Input"
-        iconSource: Images.url("numpad_input.svg")
-        iconHeight: 32
-        // green: the main action, as Cycle Start is
-        keyColor: Theme.primary
-        keyPressedColor: Theme.primaryPressed
-        keyDisabledColor: Theme.primaryDisabled
-        keyBorderColor: Theme.primaryPressed
-        textColor: "white"
-        enabled: root.canAccept
-        onClicked: root.accepted(root.buffer)
     }
 }
