@@ -48,19 +48,6 @@ Item {
             callback(view.plot)
     }
 
-    function toolChangeViewModel() {
-        return root.viewModel.toolChange
-    }
-
-    function refreshToolChangeFromHal() {
-        var toolChange = root.toolChangeViewModel()
-        if (toolChange)
-            toolChange.refreshFromHal()
-    }
-
-    Component.onCompleted: root.refreshToolChangeFromHal()
-    onShownChanged: if (shown) root.refreshToolChangeFromHal()
-    onViewModelChanged: root.refreshToolChangeFromHal()
     onProgramFileChanged: root.withPlot(function(plot) { plot.setProgramFile(root.programFile) })
 
     // no fill: the window's background round the boxes, as on the other screens

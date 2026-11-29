@@ -1,26 +1,23 @@
 from __future__ import annotations
 
-import logging
-
-from PyQt6.QtCore import QObject, pyqtProperty, pyqtSignal, pyqtSlot
+from PyQt6.QtCore import QObject, pyqtProperty, pyqtSignal
 
 from teachinlathe.core.lathe_hal_component import TeachInLatheComponent
 from teachinlathe.core.tool_library_repository import tool_library_repository
 from teachinlathe.ui.tabs.tool_library.tool_library_models import view_of
 
-log = logging.getLogger(__name__)
-
 
 class ProgramsToolChangeViewModel(QObject):
+    """What the tool change dialog shows: the tool asked for (iocontrol's
+    tool-change / tool-prep-number). The change is confirmed in HAL
+    (program_state, on Cycle Start), not by the app."""
+
     stateChanged = pyqtSignal()
 
     def __init__(self, parent=None):
         super().__init__(parent)
         self._requested = False
         self._tool_no = 0
-        # the machine's Cycle Start and Cycle Stop: what answers a tool change
-        self._confirm_button_pressed = False
-        self._cancel_button_pressed = False
         self._tool_view = None
         self._component = TeachInLatheComponent()
         self._tool_library = tool_library_repository()
@@ -62,106 +59,21 @@ class ProgramsToolChangeViewModel(QObject):
         self._refresh_tool_view()
         self.stateChanged.emit()
 
-    @pyqtSlot()
-    def refreshFromHal(self):
-        requested = self._read_bool_pin(TeachInLatheComponent.PinToolChangeRequest, self._requested)
-        tool_no = self._read_int_pin(TeachInLatheComponent.PinToolChangeToolNo, self._tool_no)
-        changed = requested != self._requested or tool_no != self._tool_no
-        self._requested = requested
-        if tool_no != self._tool_no:
-            self._tool_no = tool_no
-            self._refresh_tool_view()
-        if not requested:
-            self._confirm_button_pressed = False
-            self._cancel_button_pressed = False
-        self._refresh_outputs(emit=False)
-        if changed:
-            self.stateChanged.emit()
-
     def _bind_hal(self):
         comp = self._component.comp
-        for pin_name, callback in (
-            (TeachInLatheComponent.PinToolChangeRequest, self._on_requested_changed),
-            (TeachInLatheComponent.PinToolChangeToolNo, self._on_tool_no_changed),
-            (TeachInLatheComponent.PinButtonCycleStart, self._on_cycle_start_changed),
-            (TeachInLatheComponent.PinButtonCycleStop, self._on_cycle_stop_changed),
-        ):
-            try:
-                comp.addListener(pin_name, callback)
-            except Exception:
-                log.error("Could not bind HAL pin %s", pin_name, exc_info=True)
+        comp.addListener(TeachInLatheComponent.PinToolChangeRequest, self._on_requested_changed)
+        comp.addListener(TeachInLatheComponent.PinToolChangeToolNo, self._on_tool_no_changed)
 
     def _read_initial_hal_state(self):
-        self._requested = self._read_bool_pin(TeachInLatheComponent.PinToolChangeRequest, False)
-        self._tool_no = self._read_int_pin(TeachInLatheComponent.PinToolChangeToolNo, 0)
-        self._refresh_outputs(emit=False)
+        comp = self._component.comp
+        self._requested = bool(comp.getPin(TeachInLatheComponent.PinToolChangeRequest).value)
+        self._tool_no = int(comp.getPin(TeachInLatheComponent.PinToolChangeToolNo).value or 0)
 
-    def _on_requested_changed(self, value=False):
-        requested = self._read_bool_pin(TeachInLatheComponent.PinToolChangeRequest, bool(value))
-        if requested == self._requested:
-            return
-        self._requested = requested
-        if not requested:
-            # done, one way or the other
-            self._confirm_button_pressed = False
-            self._cancel_button_pressed = False
-        self._refresh_outputs()
-
-    def _on_tool_no_changed(self, value=0):
-        tool_no = self._read_int_pin(TeachInLatheComponent.PinToolChangeToolNo, value)
-        if tool_no == self._tool_no:
-            return
-        self._tool_no = tool_no
-        self._refresh_tool_view()
+    def _on_requested_changed(self, value):
+        self._requested = bool(value)
         self.stateChanged.emit()
 
-    def _on_cycle_start_changed(self, value=False):
-        pressed = bool(value)
-        if pressed == self._confirm_button_pressed:
-            return
-        self._confirm_button_pressed = pressed
-        self._refresh_outputs()
-
-    def _on_cycle_stop_changed(self, value=False):
-        pressed = bool(value)
-        if pressed == self._cancel_button_pressed:
-            return
-        self._cancel_button_pressed = pressed
-        self._refresh_outputs()
-
-    def _refresh_outputs(self, emit=True):
-        response_output = self._requested and self._confirm_button_pressed
-        canceled_output = self._requested and self._cancel_button_pressed
-
-        self._set_pin(
-            TeachInLatheComponent.PinToolChangeResponse,
-            response_output,
-        )
-        self._set_pin(
-            TeachInLatheComponent.PinToolChangeCanceled,
-            canceled_output,
-        )
-        if emit:
-            self.stateChanged.emit()
-
-    def _set_pin(self, pin_name, value):
-        try:
-            self._component.comp.getPin(pin_name).value = bool(value)
-        except Exception:
-            log.error("Could not set HAL pin %s", pin_name, exc_info=True)
-
-    def _read_bool_pin(self, pin_name, default=False):
-        try:
-            return bool(self._component.comp.getPin(pin_name).value)
-        except Exception:
-            return bool(default)
-
-    def _read_int_pin(self, pin_name, default=0):
-        try:
-            value = self._component.comp.getPin(pin_name).value
-        except Exception:
-            value = default
-        try:
-            return int(value or 0)
-        except (TypeError, ValueError):
-            return 0
+    def _on_tool_no_changed(self, value):
+        self._tool_no = int(value or 0)
+        self._refresh_tool_view()
+        self.stateChanged.emit()

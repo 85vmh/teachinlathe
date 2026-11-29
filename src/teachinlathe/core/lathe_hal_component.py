@@ -38,8 +38,6 @@ class TeachInLatheComponent:
     PinHandwheelsAngleJogValue = 'handwheels.angle-jog-value'
     PinToolChangeToolNo = 'tool-change.number'
     PinToolChangeRequest = 'tool-change.change'
-    PinToolChangeResponse = 'tool-change.changed'
-    PinToolChangeCanceled = 'tool-change.canceled'
     PinAxisLimitXMin = 'axis-limits.x-min'
     PinAxisLimitXMax = 'axis-limits.x-max'
     PinAxisLimitZMin = 'axis-limits.z-min'
@@ -119,8 +117,6 @@ class TeachInLatheComponent:
         self.comp.addPin(self.PinButtonCycleStop, 'bit', 'in')
         self.comp.addPin(self.PinToolChangeToolNo, 's32', 'in')
         self.comp.addPin(self.PinToolChangeRequest, 'bit', 'in')
-        self.comp.addPin(self.PinToolChangeResponse, 'bit', 'out')
-        self.comp.addPin(self.PinToolChangeCanceled, 'bit', 'out')
         self.comp.addPin(self.PinAxisLimitXMin, 'float', 'in')
         self.comp.addPin(self.PinAxisLimitXMax, 'float', 'in')
         self.comp.addPin(self.PinAxisLimitZMin, 'float', 'in')
@@ -140,8 +136,6 @@ class TeachInLatheComponent:
         self.comp.addPin(self.PinInspectCorrectionApplied, 'bit', 'in')
         self.comp.addPin(self.PinInspectAtStop, 'bit', 'in')
         self.comp.ready()
-        self.comp.getPin(self.PinToolChangeResponse).value = False
-        self.comp.getPin(self.PinToolChangeCanceled).value = False
         self.comp.getPin(self.PinInspectCorrectionX).value = 0.0
         self.comp.getPin(self.PinInspectCorrectionZ).value = 0.0
         self.comp.getPin(self.PinInspectCorrectionApply).value = False
