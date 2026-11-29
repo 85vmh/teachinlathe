@@ -38,6 +38,7 @@ Rectangle {
                 spacing: Theme.spacingSmall
 
                 ManualValueRow {
+                    Layout.alignment: Qt.AlignHCenter
                     label: "Set feed:"
                     unit: "mm/rev"
                     settingName: viewModel.feedSettingName
@@ -47,15 +48,22 @@ Rectangle {
                     onCommitted: function(value) { viewModel.setInputFeed(String(value)) }
                 }
 
-                // Z oscillates along the feed while the joystick feeds it; set while not feeding
+                // the axis the joystick feeds (Z or X) oscillates against the feed; set while not feeding,
+                // offered when Machine Settings says so
                 ModelCheckBox {
-                    text: "Chipbreak"
+                    visible: viewModel.chipbreakAvailable
+                    // apart from Set feed, so a tap meant for one does not land on the other
+                    Layout.topMargin: Theme.spacingLarge
+                    Layout.alignment: Qt.AlignHCenter
+                    text: "ChipBreak (servo oscillation)"
+                    font.pixelSize: Theme.fontLarge
                     checked: viewModel.chipbreak
                     enabled: !root.readOnlyMode
                     onToggledTo: function(on) { viewModel.setChipbreak(on) }
                 }
 
                 ManualValueRow {
+                    Layout.alignment: Qt.AlignHCenter
                     visible: root.readOnlyMode
                     label: "Actual feed:"
                     unit: "mm/rev"

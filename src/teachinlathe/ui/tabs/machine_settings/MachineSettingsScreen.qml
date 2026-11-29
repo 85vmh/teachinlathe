@@ -81,6 +81,19 @@ Rectangle {
             }
 
             GroupPanel {
+                title: "Manual Turning"
+                Layout.fillWidth: true
+
+                content: ColumnLayout {
+                    ModelCheckBox {
+                        text: "ChipBreak available on power feeding"
+                        checked: root.viewModel.chipbreakAvailable
+                        onToggledTo: function(on) { root.viewModel.chipbreakAvailable = on }
+                    }
+                }
+            }
+
+            GroupPanel {
                 title: "Workholding"
                 Layout.fillWidth: true
 

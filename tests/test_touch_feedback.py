@@ -188,7 +188,7 @@ def test_machine_settings_loads_with_both_preferences(setup):
     component = QQmlComponent(engine, QUrl.fromLocalFile(str(
         package / 'ui/tabs/machine_settings/MachineSettingsScreen.qml')))
     root = component.createWithInitialProperties({
-        'viewModel': {'tools': []}, 'fixturesViewModel': {'fixtures': []}})
+        'viewModel': {'tools': [], 'chipbreakAvailable': False}, 'fixturesViewModel': {'fixtures': []}})
     assert root is not None, [e.toString() for e in component.errors()]
     root.setParentItem(window.contentItem())
     root.setWidth(1000)

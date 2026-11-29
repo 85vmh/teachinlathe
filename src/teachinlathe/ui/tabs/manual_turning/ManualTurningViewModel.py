@@ -75,6 +75,7 @@ class ManualTurningViewModel(QObject):
         uc.joystickRapidChanged.connect(self.setJoystickRapid)
         uc.angleFeedChanged.connect(self._on_angle_feed_changed)
         uc.chipbreakChanged.connect(self._on_chipbreak_changed)
+        uc.chipbreakAvailableChanged.connect(lambda _available: self.feedValuesChanged.emit())
         uc.jogIncrementChanged.connect(self.setJogIncrement)
         uc.handwheelsChanged.connect(self._on_handwheels_changed)
 
@@ -256,11 +257,16 @@ class ManualTurningViewModel(QObject):
     def feeding(self):
         return self._feeding
 
-    # Z oscillates along the feed while the joystick feeds it, to break the chip;
+    # the axis the joystick feeds (Z or X) oscillates against the feed, to break the chip;
     # set while not feeding
     @pyqtProperty(bool, notify=feedValuesChanged)
     def chipbreak(self):
         return self._chipbreak
+
+    # The setting that offers it (Machine Settings)
+    @pyqtProperty(bool, notify=feedValuesChanged)
+    def chipbreakAvailable(self):
+        return self._use_case.chipbreak_available
 
     @pyqtSlot(bool)
     def setChipbreak(self, enabled):

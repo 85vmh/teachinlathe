@@ -20,7 +20,7 @@ import linuxcnc
 from PyQt6.QtCore import QObject, QTimer, pyqtSignal
 
 from teachinlathe.core.lathe_hal_component import TeachInLatheComponent
-from teachinlathe.core.settings_repository import JOG_SPEED, settings_repository
+from teachinlathe.core.settings_repository import CHIPBREAK_AVAILABLE, JOG_SPEED, settings_repository
 from teachinlathe.core.status_repository import status_repository
 from teachinlathe.manual.logic.joystick_state import JoystickState
 
@@ -86,6 +86,7 @@ class ManualTurningUseCase(QObject):
     joystickRapidChanged = pyqtSignal(bool)
     angleFeedChanged = pyqtSignal(bool)
     chipbreakChanged = pyqtSignal(bool)
+    chipbreakAvailableChanged = pyqtSignal(bool)
     jogIncrementChanged = pyqtSignal(float)
     handwheelsChanged = pyqtSignal()
 
@@ -102,10 +103,11 @@ class ManualTurningUseCase(QObject):
         self._spindle_css = 200
         self._max_spindle_rpm = 2000
         self._angle_feed = False
-        # Z oscillates along the feed while the joystick feeds it (chipbreak.0);
-        # off at start-up
+        # the axis the joystick feeds oscillates along the feed (chipbreak.z, chipbreak.x);
+        # off at start-up, and offered only while the setting says so
         self._chipbreak = False
         self._set_pin(TeachInLatheComponent.PinChipbreak, False)
+        settings_repository().notify(CHIPBREAK_AVAILABLE, self._on_chipbreak_available_changed)
 
         # What the machine's controls say.
         self._spindle_lever = SpindleLever.NONE
@@ -218,6 +220,10 @@ class ManualTurningUseCase(QObject):
         return self._chipbreak
 
     @property
+    def chipbreak_available(self) -> bool:
+        return bool(settings_repository().get(CHIPBREAK_AVAILABLE))
+
+    @property
     def handwheels(self) -> Handwheels:
         if not self._handwheels_allowed:
             return Handwheels(False, False, False)
@@ -253,9 +259,20 @@ class ManualTurningUseCase(QObject):
         enabled = bool(enabled)
         if enabled == self._chipbreak or self.feeding:
             return
+        if enabled and not self.chipbreak_available:
+            return
+        self._write_chipbreak(enabled)
+
+    def _write_chipbreak(self, enabled: bool) -> None:
         self._chipbreak = enabled
         self._set_pin(TeachInLatheComponent.PinChipbreak, enabled)
         self.chipbreakChanged.emit(enabled)
+
+    def _on_chipbreak_available_changed(self, available) -> None:
+        # Taken away, it is off as well - feeding or not
+        if not available and self._chipbreak:
+            self._write_chipbreak(False)
+        self.chipbreakAvailableChanged.emit(bool(available))
 
     def set_handwheel_enabled(self, axis: str, enabled) -> None:
         enabled = bool(enabled)

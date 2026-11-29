@@ -18,6 +18,7 @@ from PyQt6.QtCore import QObject, pyqtProperty, pyqtSignal, pyqtSlot
 
 from teachinlathe.app.app_identity import MACHINE_NAME
 from teachinlathe.core.machine_repository import machine_repository
+from teachinlathe.core.settings_repository import CHIPBREAK_AVAILABLE, settings_repository
 from teachinlathe.core.status_repository import status_repository
 from teachinlathe.core.tools_repository import tools_repository
 
@@ -26,6 +27,7 @@ log = logging.getLogger(__name__)
 
 class MachineViewModel(QObject):
     stateChanged = pyqtSignal()
+    chipbreakAvailableChanged = pyqtSignal()
 
     def __init__(self, parent: Optional[QObject] = None,
                  machine=None, status=None, tools=None) -> None:
@@ -33,6 +35,9 @@ class MachineViewModel(QObject):
         self._machine = machine_repository() if machine is None else machine
         self._status = status_repository() if status is None else status
         self._tools = tools_repository() if tools is None else tools
+
+        settings_repository().notify(CHIPBREAK_AVAILABLE,
+                                     lambda _value: self.chipbreakAvailableChanged.emit())
 
         for channel in ('task_state', 'estop', 'enabled', 'homed'):
             try:
@@ -42,6 +47,17 @@ class MachineViewModel(QObject):
 
     def _onStateChanged(self, *_args) -> None:
         self.stateChanged.emit()
+
+    # -- settings ---------------------------------------------------------
+
+    # The Manual Turning tab offers ChipBreak on the joystick's power feed
+    @pyqtProperty(bool, notify=chipbreakAvailableChanged)
+    def chipbreakAvailable(self):
+        return bool(settings_repository().get(CHIPBREAK_AVAILABLE))
+
+    @chipbreakAvailable.setter
+    def chipbreakAvailable(self, available):
+        settings_repository().set(CHIPBREAK_AVAILABLE, bool(available))
 
     # -- what the screens show --------------------------------------------
 
