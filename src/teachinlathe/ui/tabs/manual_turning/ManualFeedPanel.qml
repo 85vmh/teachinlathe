@@ -48,17 +48,16 @@ Rectangle {
                     onCommitted: function(value) { viewModel.setInputFeed(String(value)) }
                 }
 
-                // the axis the joystick feeds (Z or X) oscillates against the feed; set while not feeding,
-                // offered when Machine Settings says so
+                // the axis the joystick feeds (Z or X) oscillates against the feed; offered when
+                // Machine Settings says so, and shown only while not feeding
                 ModelCheckBox {
-                    visible: viewModel.chipbreakAvailable
+                    visible: viewModel.chipbreakAvailable && !root.readOnlyMode
                     // apart from Set feed, so a tap meant for one does not land on the other
                     Layout.topMargin: Theme.spacingLarge
                     Layout.alignment: Qt.AlignHCenter
                     text: "ChipBreak (servo oscillation)"
                     font.pixelSize: Theme.fontLarge
                     checked: viewModel.chipbreak
-                    enabled: !root.readOnlyMode
                     onToggledTo: function(on) { viewModel.setChipbreak(on) }
                 }
 
