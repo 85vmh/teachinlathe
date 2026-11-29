@@ -14,6 +14,9 @@ class TeachInLatheComponent:
     PinFeedPerRevValue = 'joystick.feed-per-rev'
     PinIsAngleFeed = 'joystick.is-angle-feed'
     PinJogSpeedValue = 'joystick.jog-speed'
+    # Chipbreak by hand: chipbreak.0.manual-enable, which oscillates Z along the feed
+    # while the joystick feeds it (chipbreak.hal, weiler_postgui.hal)
+    PinChipbreak = 'joystick.chipbreak'
     PinIsSpindleStarted = 'app-status.spindle-started'
     PinIsReadyToRunProgram = 'app-status.ready-to-run-program'
     PinProgramLoaded = 'app-status.program-loaded'
@@ -98,6 +101,7 @@ class TeachInLatheComponent:
         self.comp.addPin(self.PinFeedPerRevValue, 'float', 'out')
         self.comp.addPin(self.PinIsAngleFeed, 'bit', 'out')
         self.comp.addPin(self.PinJogSpeedValue, 'float', 'out')
+        self.comp.addPin(self.PinChipbreak, 'bit', 'out')
         self.comp.addPin(self.PinJoystickXPlus, 'bit', 'in')
         self.comp.addPin(self.PinJoystickXMinus, 'bit', 'in')
         self.comp.addPin(self.PinJoystickZPlus, 'bit', 'in')

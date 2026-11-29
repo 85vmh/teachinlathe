@@ -47,6 +47,14 @@ Rectangle {
                     onCommitted: function(value) { viewModel.setInputFeed(String(value)) }
                 }
 
+                // Z oscillates along the feed while the joystick feeds it; set while not feeding
+                ModelCheckBox {
+                    text: "Chipbreak"
+                    checked: viewModel.chipbreak
+                    enabled: !root.readOnlyMode
+                    onToggledTo: function(on) { viewModel.setChipbreak(on) }
+                }
+
                 ManualValueRow {
                     visible: root.readOnlyMode
                     label: "Actual feed:"

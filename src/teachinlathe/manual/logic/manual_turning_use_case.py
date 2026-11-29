@@ -85,6 +85,7 @@ class ManualTurningUseCase(QObject):
     joystickStateChanged = pyqtSignal(int)
     joystickRapidChanged = pyqtSignal(bool)
     angleFeedChanged = pyqtSignal(bool)
+    chipbreakChanged = pyqtSignal(bool)
     jogIncrementChanged = pyqtSignal(float)
     handwheelsChanged = pyqtSignal()
 
@@ -101,6 +102,10 @@ class ManualTurningUseCase(QObject):
         self._spindle_css = 200
         self._max_spindle_rpm = 2000
         self._angle_feed = False
+        # Z oscillates along the feed while the joystick feeds it (chipbreak.0);
+        # off at start-up
+        self._chipbreak = False
+        self._set_pin(TeachInLatheComponent.PinChipbreak, False)
 
         # What the machine's controls say.
         self._spindle_lever = SpindleLever.NONE
@@ -209,6 +214,10 @@ class ManualTurningUseCase(QObject):
         return self._angle_feed
 
     @property
+    def chipbreak(self) -> bool:
+        return self._chipbreak
+
+    @property
     def handwheels(self) -> Handwheels:
         if not self._handwheels_allowed:
             return Handwheels(False, False, False)
@@ -238,6 +247,15 @@ class ManualTurningUseCase(QObject):
         self._angle_feed = enabled
         self._set_pin(TeachInLatheComponent.PinIsAngleFeed, enabled)
         self.angleFeedChanged.emit(enabled)
+
+    def set_chipbreak(self, enabled) -> None:
+        """Chip breaking by hand on or off - not while the joystick feeds."""
+        enabled = bool(enabled)
+        if enabled == self._chipbreak or self.feeding:
+            return
+        self._chipbreak = enabled
+        self._set_pin(TeachInLatheComponent.PinChipbreak, enabled)
+        self.chipbreakChanged.emit(enabled)
 
     def set_handwheel_enabled(self, axis: str, enabled) -> None:
         enabled = bool(enabled)

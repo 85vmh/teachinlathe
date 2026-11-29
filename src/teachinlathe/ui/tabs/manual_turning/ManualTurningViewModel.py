@@ -48,6 +48,7 @@ class ManualTurningViewModel(QObject):
         self._joystick_state = 0
         self._joystick_rapid = False
         self._angle_feed_active = False
+        self._chipbreak = False
         self._allows_joystick_touch = True
         self.setGearSuffix(self._gear_suffix)
         self._set_setting_backed_value("_input_css", self._css_setting_name, self._input_css)
@@ -73,6 +74,7 @@ class ManualTurningViewModel(QObject):
         uc.joystickStateChanged.connect(self.setJoystickState)
         uc.joystickRapidChanged.connect(self.setJoystickRapid)
         uc.angleFeedChanged.connect(self._on_angle_feed_changed)
+        uc.chipbreakChanged.connect(self._on_chipbreak_changed)
         uc.jogIncrementChanged.connect(self.setJogIncrement)
         uc.handwheelsChanged.connect(self._on_handwheels_changed)
 
@@ -85,6 +87,7 @@ class ManualTurningViewModel(QObject):
         self.setSpindleOverride(uc.spindle_override)
         self.setFeedOverride(uc.feed_override)
         self.setFeeding(uc.feeding)
+        self._chipbreak = uc.chipbreak
         self.setJoystickResetRequired(uc.joystick_reset_required)
         self._on_handwheels_changed()
 
@@ -252,6 +255,20 @@ class ManualTurningViewModel(QObject):
     @pyqtProperty(bool, notify=feedValuesChanged)
     def feeding(self):
         return self._feeding
+
+    # Z oscillates along the feed while the joystick feeds it, to break the chip;
+    # set while not feeding
+    @pyqtProperty(bool, notify=feedValuesChanged)
+    def chipbreak(self):
+        return self._chipbreak
+
+    @pyqtSlot(bool)
+    def setChipbreak(self, enabled):
+        self._use_case.set_chipbreak(enabled)
+
+    def _on_chipbreak_changed(self, enabled):
+        self._chipbreak = bool(enabled)
+        self.feedValuesChanged.emit()
 
     @pyqtProperty(bool, notify=feedValuesChanged)
     def joystickResetRequired(self):
