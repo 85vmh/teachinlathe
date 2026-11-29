@@ -183,7 +183,8 @@ def profile_contour_toolpath(cut: ProfileCut, path: GcodeEmitter, return_to_star
     the control point, compensated for the nose, the profile's arcs as G2 /
     G3 - each back to its start point (write_home) - where it ends the nose
     is on the part - and a Pause to Inspect there when it asks for one, so
-    it comes back to the start point from it too. The profile canvas draws
+    it comes back to the start point from it too; not after the last pass,
+    with no pass after it to correct. The profile canvas draws
     the same plan. ``return_to_start`` (the writers' signature,
     gcode_builder) changes nothing: it goes back always."""
     config = parse_profile_contour_config(cut)
@@ -213,7 +214,8 @@ def profile_contour_toolpath(cut: ProfileCut, path: GcodeEmitter, return_to_star
         path.note(comment(f"{title}StockToLeave[radial={fmt(stock[0])} axial={fmt(stock[1])}]"))
         emit_moves(path, contour_pass.plan.moves, stock)
         write_home(path, contour_pass.plan)
-        if op.m1Parameters.include_m1:
+        # a correction is for the passes still to come: none after the last
+        if op.m1Parameters.include_m1 and k < count - 1:
             path.inspect_stop(op.m1Parameters)
             path.blank()
 

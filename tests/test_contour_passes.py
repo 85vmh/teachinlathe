@@ -10,7 +10,8 @@ What is pinned down here:
   the last pass on the profile. The count is a whole number from 1 to
   MAX_PASSES_COUNT.
 * After every pass - the last too - the contour goes back to P1 along Z first,
-  then X, and makes its M1 there.
+  then X, and makes its M1 there - all but after the last, with no pass after
+  it to correct.
 * A contour inherits the stock to leave of the nearest Profile Roughing above
   it on its profile that is not on rest material; a Turning-Finish, of the
   Turning it finishes. An edit of the initial stock makes it the operator's.
@@ -77,13 +78,14 @@ def test_each_pass_leaves_its_share_of_the_initial_stock(passes):
 
 
 @pytest.mark.parametrize("kind", ["od_steps", "id_steps"])
-def test_after_every_pass_it_goes_back_to_p1_along_z_then_x_and_stops_there(kind):
+def test_after_every_pass_it_goes_back_to_p1_along_z_then_x_and_stops_there_but_the_last(kind):
     lines, (x_start, z_start) = _contour_gcode(3, kind=kind)
     motion_or_stop = [line.strip() for line in lines if line.strip().startswith(("G0", "G1", "G2", "G3", "M1"))]
     stops = [i for i, line in enumerate(motion_or_stop) if line.startswith("M1")]
 
-    assert len(stops) == 3
-    for i in stops:
+    # between the passes, not after the last; it goes back after the last all the same
+    assert len(stops) == 2
+    for i in stops + [len(motion_or_stop)]:
         # the rapids after the last cut; no X move when the pass ends on P1's X (id_steps ends at Ø10)
         start = i
         while motion_or_stop[start - 1].startswith("G0"):
