@@ -55,7 +55,8 @@ events/          → model/ (event.py: Event, Severity, Category) + logic/ (even
                    list - LinuxCNC's messages, what the app posts, its WARNING+ log records; classify.py)
 manual/          → logic/ (manual_turning_use_case.py: spindle lever, joystick, handwheels, angle feed;
                    machine_limits.py: teach-in limits)
-machine/         → model/ (fixtures)
+machine/         → model/ (workholding.py) + logic/ (workholding_use_case.py: the workholdings, the current
+                   one's chuck limit and oriented stop pins) + store/ (workholdings_file.py)
 tooling/         → model/ (tool types, catalogs)
 programs/        → model/ (program runtime) + logic/ (programs_use_case.py: the HAL pins of a program run)
 conversational/  → model/ (data_types.py: domain dataclasses) + logic/ (conversational_use_case.py: what is
@@ -76,7 +77,7 @@ directory's `qmldir` changes: run `tools/update_qmldir.py` (`--check` only repor
 
 The view models reach QML as singletons of the `TeachInLathe` module, registered in `AppWindow._registerSingletons()`
 (`import TeachInLathe`, then `ProgramsViewModel.running`): one per tab (`ManualTabViewModel`, `ToolsTabViewModel`,
-`ConversationalViewModel`, `ProgramsViewModel`, `MachineViewModel` + `FixturesViewModel`), the shell's
+`ConversationalViewModel`, `ProgramsViewModel`, `MachineViewModel` + `WorkholdingViewModel`), the shell's
 `NavigationStore` and `AppShellBridge`, and `NumpadDialogViewModel` and `PositionsBridge`, which several tabs use.
 There are no context properties.
 

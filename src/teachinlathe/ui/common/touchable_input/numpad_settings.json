@@ -1,5 +1,6 @@
 {
   "spindle.rpm_1": {
+    "limited_by_workholding": true,
     "description": "Enter spindle RPM for gear 1",
     "value_type": "int",
     "default_value": 300,
@@ -23,6 +24,7 @@
     ]
   },
   "spindle.rpm_2": {
+    "limited_by_workholding": true,
     "description": "Enter spindle RPM for gear 2",
     "value_type": "int",
     "default_value": 1000,
@@ -72,6 +74,7 @@
     ]
   },
   "spindle.css_max_rpm_1": {
+    "limited_by_workholding": true,
     "description": "Enter max spindle RPM for gear 1",
     "value_type": "int",
     "default_value": 400,
@@ -87,6 +90,7 @@
     ]
   },
   "spindle.css_max_rpm_2": {
+    "limited_by_workholding": true,
     "description": "Enter max spindle RPM for gear 2",
     "value_type": "int",
     "default_value": 1000,

@@ -49,9 +49,10 @@ Rectangle {
                 }
 
                 // the axis the joystick feeds (Z or X) oscillates against the feed; offered when
-                // Machine Settings says so, and shown only while not feeding
+                // Machine Settings says so and the feed is not angled, and shown only while
+                // not feeding
                 ModelCheckBox {
-                    visible: viewModel.chipbreakAvailable && !root.readOnlyMode
+                    visible: viewModel.chipbreakOffered && !root.readOnlyMode
                     // apart from Set feed, so a tap meant for one does not land on the other
                     Layout.topMargin: Theme.spacingLarge
                     Layout.alignment: Qt.AlignHCenter

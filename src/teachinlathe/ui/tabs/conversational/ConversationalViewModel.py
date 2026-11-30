@@ -30,6 +30,7 @@ from teachinlathe.conversational.gcode.gcode_builder import GcodeRefused, ToolsN
 from teachinlathe.conversational.model.data_types import ImportDxfProfile, Program
 from teachinlathe.core.positions_bridge import PositionsBridge
 from teachinlathe.core.settings_repository import GCODE_PROGRESS_DELAY_MS, settings_repository
+from teachinlathe.machine.logic.workholding_use_case import current_max_rpm
 from teachinlathe.ui.common.images import image_url
 from teachinlathe.ui.common.touchable_input.numpad_dialog_viewmodel import NumpadDialogViewModel
 from teachinlathe.ui.tabs.conversational.OperationEditorViewModel import (
@@ -126,7 +127,7 @@ class ConversationalViewModel(QObject):
         self._gcode_request = None      # the G-code being generated, by the worker
         self._gcode_progress_shown = None   # when its dialog was shown
 
-        self._numpad_view_model = NumpadDialogViewModel(self, persist=False)
+        self._numpad_view_model = NumpadDialogViewModel(self, persist=False, rpm_cap=current_max_rpm)
         # The machine's position, for the Teach buttons; app_window publishes it.
         self.positionsBridge = PositionsBridge(self)
         # The tools a program can change to, for the editors' tool pickers.

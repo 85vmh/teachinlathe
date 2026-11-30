@@ -28,7 +28,7 @@ Item {
     // Reaching the context properties from here, where nothing shadows them,
     // so they can be bound to screen properties of the same name below.
     readonly property var ctxMachine: MachineViewModel
-    readonly property var ctxFixtures: FixturesViewModel
+    readonly property var ctxWorkholding: WorkholdingViewModel
 
     readonly property bool machineReady: ctxMachine ? ctxMachine.machineReady : false
 
@@ -75,7 +75,8 @@ readonly property var tabOrder: ["manual", "tools", "conversational", "programs"
 
                 MachineSettingsScreen {
                     viewModel: root.ctxMachine
-                    fixturesViewModel: root.ctxFixtures
+                    workholdingViewModel: root.ctxWorkholding
+                    titleBar: shell.titleBarArea
                 }
             }
         }

@@ -1,29 +1,36 @@
 import logging
-from enum import Enum
+import math
+from typing import Optional
 
-from PyQt6.QtCore import QObject, pyqtProperty, pyqtSignal, pyqtSlot
+from PyQt6.QtCore import QObject, pyqtEnum, pyqtProperty, pyqtSignal, pyqtSlot
 from teachinlathe.core.command_repository import command_repository, issue_mdi
 from teachinlathe.core.status_repository import status_repository
 from teachinlathe.core.tool_library_repository import tool_library_repository
 
-from teachinlathe.core.positions_repository import Positions
+from teachinlathe.core.positions_repository import Axis, Positions
 from teachinlathe.core.predefined_positions_repository import predefined_positions
 from teachinlathe.core.lathe_hal_component import TeachInLatheComponent
 from teachinlathe.manual.logic.machine_limits import MachineLimitsHandler
+from teachinlathe.manual.model.limits import (
+    LATHE_AXES, TOOL_LIMITS, LimitKind, LimitState, LimitStatus,
+)
 from teachinlathe.tooling.model.data_types import ZOffsetPlace
 
 log = logging.getLogger(__name__)
 
-#: The tool limits along each axis (LIMIT_KEYS): kept to the tool, so there is
-#: none without the tool's offset on that axis.
-TOOL_LIMIT_KEYS = {"x": ("xMinus", "xPlus"), "z": ("zMinus", "zPlus")}
+
+class LimitStatusType(QObject):
+    """QML's LimitStatus (``LimitStatus.REACHED``, ...), registered by
+    AppWindow."""
+
+    Status = pyqtEnum(LimitStatus)
 
 
-class LimitStatus(Enum):
-    ENABLED = 0
-    DISABLED = 1
-    PENDING = 2
-    REACHED = 3
+class LimitKindType(QObject):
+    """QML's LimitKind (``LimitKind.X_MINUS``, ...), registered by AppWindow:
+    which limit a slot is for."""
+
+    Kind = pyqtEnum(LimitKind)
 
 
 class TeachInLatheDroViewModel(QObject):
@@ -43,22 +50,12 @@ class TeachInLatheDroViewModel(QObject):
     #: The current loaded tool, or what it is, changed: its drawing.
     toolDrawingChanged = pyqtSignal()
 
-    TOOL_LIMIT_KEYS = TOOL_LIMIT_KEYS
-
     #: The work offsets the operator can choose, as a program's header has
     #: them (HeaderDetailsView): G54 is stat.g5x_index 1.
     WORK_OFFSETS = ("G54", "G55", "G56", "G57", "G58", "G59")
 
+    #: A limit's value while it has none.
     LIMIT_NONE = "--none--"
-    LIMIT_KEYS = ("xMinus", "xPlus", "zMinus", "zPlus", "tailstock")
-    LIMIT_SETTING_NAMES = {
-        "xMinus": "smart_numpad.x-minus-limit",
-        "xPlus": "smart_numpad.x-plus-limit",
-        "zMinus": "smart_numpad.z-minus-limit",
-        "zPlus": "smart_numpad.z-plus-limit",
-        "tailstock": "smart_numpad.tailstock-limit",
-        "chuck": "smart_numpad.chuck-limit",
-    }
 
     def __init__(self, parent=None, tool_library=None):
         super().__init__(parent)
@@ -101,23 +98,12 @@ class TeachInLatheDroViewModel(QObject):
         # the work offset asked for and not in use yet: told once it is
         self._work_offset_asked = None
 
-        self.limit_status = {
-            "xMinus": LimitStatus.DISABLED,
-            "xPlus": LimitStatus.DISABLED,
-            "zMinus": LimitStatus.DISABLED,
-            "zPlus": LimitStatus.DISABLED,
-            "tailstock": LimitStatus.DISABLED,
-            "chuck": LimitStatus.DISABLED,
-        }
-        self.limit_values = {
-            "xMinus": self.LIMIT_NONE,
-            "xPlus": self.LIMIT_NONE,
-            "zMinus": self.LIMIT_NONE,
-            "zPlus": self.LIMIT_NONE,
-            "tailstock": self.LIMIT_NONE,
-            "chuck": self.LIMIT_NONE,
-        }
-        self.toggle_enabled = {key: False for key in self.LIMIT_KEYS}
+        # each limit's value, status and whether it can be turned on
+        self.limits = {kind: LimitState() for kind in LimitKind}
+        # the current workholding's Z-minus, machine coordinates (setChuckLimit),
+        # and whether Z is on it while it is the Z- limit in use
+        self._chuck_limit: Optional[float] = None
+        self._chuck_reached = False
 
         self.status.program_units.notify(self.updateUnits, 'string')
         self.status.g5x_index.notify(self._on_work_offset)
@@ -129,7 +115,7 @@ class TeachInLatheDroViewModel(QObject):
         self._predefined.changed.connect(self._keep_move_targets)
         self._keep_move_targets()
         # the current loaded tool's offsets: set on each axis, or not
-        self._tool_set = {"x": False, "z": False}
+        self._tool_set = {axis: False for axis in LATHE_AXES}
         self._tool_library.toolsChanged.connect(self._on_tool_state)
         self._tool_library.currentLoadedToolChanged.connect(self._on_tool_state)
         self._tool_library.touchedOff.connect(self._on_tool_state)
@@ -192,43 +178,41 @@ class TeachInLatheDroViewModel(QObject):
     def units(self):
         return self._units
 
-    def _limit_property(self, key):
-        return self.limit_values[key]
+    def _value_text(self, kind: LimitKind) -> str:
+        value = self.limits[kind].value
+        return self.LIMIT_NONE if value is None else self._format_limit(value)
 
-    def _status_property(self, key):
-        return self.limit_status[key].value
+    # One property per limit for QML; the class body's signal is passed in,
+    # its functions not seeing the names around them.
+    def _value_property(kind, changed=limitsChanged):
+        return pyqtProperty(str, lambda self: self._value_text(kind), notify=changed)
 
-    def _toggle_text_property(self, key):
-        return self._status_text(self.limit_status[key])
+    def _status_property(kind, changed=limitsChanged):
+        return pyqtProperty(int, lambda self: self.limits[kind].status.value, notify=changed)
 
-    def _toggle_enabled_property(self, key):
-        return self.toggle_enabled[key]
+    def _toggle_enabled_property(kind, changed=limitsChanged):
+        return pyqtProperty(bool, lambda self: self.limits[kind].toggle_enabled, notify=changed)
 
-    xMinusValue = pyqtProperty(str, lambda self: self._limit_property("xMinus"), notify=limitsChanged)
-    xPlusValue = pyqtProperty(str, lambda self: self._limit_property("xPlus"), notify=limitsChanged)
-    zMinusValue = pyqtProperty(str, lambda self: self._limit_property("zMinus"), notify=limitsChanged)
-    zPlusValue = pyqtProperty(str, lambda self: self._limit_property("zPlus"), notify=limitsChanged)
-    tailstockValue = pyqtProperty(str, lambda self: self._limit_property("tailstock"), notify=limitsChanged)
-    chuckValue = pyqtProperty(str, lambda self: self._limit_property("chuck"), notify=limitsChanged)
+    xMinusValue = _value_property(LimitKind.X_MINUS)
+    xPlusValue = _value_property(LimitKind.X_PLUS)
+    zMinusValue = _value_property(LimitKind.Z_MINUS)
+    zPlusValue = _value_property(LimitKind.Z_PLUS)
+    tailstockValue = _value_property(LimitKind.TAILSTOCK)
 
-    xMinusStatus = pyqtProperty(int, lambda self: self._status_property("xMinus"), notify=limitsChanged)
-    xPlusStatus = pyqtProperty(int, lambda self: self._status_property("xPlus"), notify=limitsChanged)
-    zMinusStatus = pyqtProperty(int, lambda self: self._status_property("zMinus"), notify=limitsChanged)
-    zPlusStatus = pyqtProperty(int, lambda self: self._status_property("zPlus"), notify=limitsChanged)
-    tailstockStatus = pyqtProperty(int, lambda self: self._status_property("tailstock"), notify=limitsChanged)
-    chuckStatus = pyqtProperty(int, lambda self: self._status_property("chuck"), notify=limitsChanged)
+    xMinusStatus = _status_property(LimitKind.X_MINUS)
+    xPlusStatus = _status_property(LimitKind.X_PLUS)
+    zMinusStatus = _status_property(LimitKind.Z_MINUS)
+    zPlusStatus = _status_property(LimitKind.Z_PLUS)
+    tailstockStatus = _status_property(LimitKind.TAILSTOCK)
+    chuckReached = pyqtProperty(bool, lambda self: self._chuck_reached, notify=limitsChanged)
 
-    xMinusToggleText = pyqtProperty(str, lambda self: self._toggle_text_property("xMinus"), notify=limitsChanged)
-    xPlusToggleText = pyqtProperty(str, lambda self: self._toggle_text_property("xPlus"), notify=limitsChanged)
-    zMinusToggleText = pyqtProperty(str, lambda self: self._toggle_text_property("zMinus"), notify=limitsChanged)
-    zPlusToggleText = pyqtProperty(str, lambda self: self._toggle_text_property("zPlus"), notify=limitsChanged)
-    tailstockToggleText = pyqtProperty(str, lambda self: self._toggle_text_property("tailstock"), notify=limitsChanged)
+    xMinusToggleEnabled = _toggle_enabled_property(LimitKind.X_MINUS)
+    xPlusToggleEnabled = _toggle_enabled_property(LimitKind.X_PLUS)
+    zMinusToggleEnabled = _toggle_enabled_property(LimitKind.Z_MINUS)
+    zPlusToggleEnabled = _toggle_enabled_property(LimitKind.Z_PLUS)
+    tailstockToggleEnabled = _toggle_enabled_property(LimitKind.TAILSTOCK)
 
-    xMinusToggleEnabled = pyqtProperty(bool, lambda self: self._toggle_enabled_property("xMinus"), notify=limitsChanged)
-    xPlusToggleEnabled = pyqtProperty(bool, lambda self: self._toggle_enabled_property("xPlus"), notify=limitsChanged)
-    zMinusToggleEnabled = pyqtProperty(bool, lambda self: self._toggle_enabled_property("zMinus"), notify=limitsChanged)
-    zPlusToggleEnabled = pyqtProperty(bool, lambda self: self._toggle_enabled_property("zPlus"), notify=limitsChanged)
-    tailstockToggleEnabled = pyqtProperty(bool, lambda self: self._toggle_enabled_property("tailstock"), notify=limitsChanged)
+    del _value_property, _status_property, _toggle_enabled_property
 
     def setDefaultMachineLimits(self, limits):
         self.latheComponent.comp.getPin(TeachInLatheComponent.PinAxisLimitXMin).value = limits.x_min_limit
@@ -236,13 +220,17 @@ class TeachInLatheDroViewModel(QObject):
         self.latheComponent.comp.getPin(TeachInLatheComponent.PinAxisLimitZMin).value = limits.z_min_limit
         self.latheComponent.comp.getPin(TeachInLatheComponent.PinAxisLimitZMax).value = limits.z_max_limit
 
-    def setChuckLimit(self, value):
-        self.limit_values["chuck"] = self._format_limit(value)
-        self.limitsHandler.setChuckLimit(float(value))
+    def setChuckLimit(self, value: float):
+        self._chuck_limit = float(value)
+        self.limitsHandler.setChuckLimit(self._chuck_limit)
         self.limitsChanged.emit()
 
     def _format_limit(self, value):
         return self._fmt % float(value)
+
+    def _rounded(self, value) -> float:
+        """*value* as the screen has it - to its digits: what a limit is set to."""
+        return float(self._format_limit(value))
 
     @pyqtSlot()
     def xPrimaryClicked(self):
@@ -264,78 +252,68 @@ class TeachInLatheDroViewModel(QObject):
         z_offset_place = ZOffsetPlace(place) if place else None
         self._tool_library.touch_off(str(axis), value, z_offset_place)
 
-    @pyqtSlot(str)
-    def teachLimit(self, key):
-        key = str(key)
-        if key not in self.LIMIT_KEYS or not self._limit_available(key):
+    @pyqtSlot(int)
+    def teachLimit(self, kind):
+        kind = LimitKind(kind)
+        if not self._limit_available(kind):
             return
-        self.limit_values[key] = self._format_limit(self._teach_value_for_key(key))
-        self.toggle_enabled[key] = True
-        self.limitsChanged.emit()
+        self._set_value(kind, self._teach_value(kind))
 
-    def _teach_value_for_key(self, key):
-        if key.startswith("x"):
-            factor = 2.0 if self.isDiameterMode else 1.0
-            return factor * self.positions.teachInX()
-        if key == "tailstock":
+    def _teach_value(self, kind: LimitKind) -> float:
+        if kind is LimitKind.TAILSTOCK:
             # the tailstock is the machine's, whatever the tool: where the
             # axis is, G53, no offset
             return self.positions.teachInZ(machineCoordinate=True)
-        if key.startswith("z"):
-            return self.positions.teachInZ()
-        return 0
+        if kind.axis is Axis.X:
+            factor = 2.0 if self.isDiameterMode else 1.0
+            return factor * self.positions.teachInX()
+        return self.positions.teachInZ()
 
-    @pyqtSlot(str, str)
-    def commitLimit(self, key, value):
-        key = str(key)
-        if key not in self.limit_values:
-            return
-        self.limit_values[key] = self._format_limit(value)
-        if key != "chuck":
-            self.toggle_enabled[key] = True
+    @pyqtSlot(int, float)
+    def commitLimit(self, kind, value):
+        if math.isfinite(value):
+            self._set_value(LimitKind(kind), value)
+
+    def _set_value(self, kind: LimitKind, value: float) -> None:
+        limit = self.limits[kind]
+        limit.value = self._rounded(value)
+        limit.toggle_enabled = True
         self.limitsChanged.emit()
 
-    @pyqtSlot(str)
-    def toggleLimit(self, key):
-        key = str(key)
-        if not self._limit_available(key):
+    @pyqtSlot(int)
+    def toggleLimit(self, kind):
+        kind = LimitKind(kind)
+        if not self._limit_available(kind) or self.limits[kind].value is None:
             return
-        if key == "tailstock":
+        if kind.is_tool_limit:
+            self._toggle_tool_limit(kind)
+        else:
             self.tailstockLimitToggle()
-        elif key in self.TOOL_LIMIT_AXIS:
-            self._toggle_tool_limit(key)
 
-    def _toggle_status(self, key):
-        if self.limit_status[key] in (LimitStatus.ENABLED, LimitStatus.PENDING):
-            self.limit_status[key] = LimitStatus.DISABLED
-        elif self.limit_status[key] == LimitStatus.DISABLED:
-            self.limit_status[key] = LimitStatus.PENDING
+    def _toggle_status(self, kind: LimitKind) -> None:
+        limit = self.limits[kind]
+        limit.status = LimitStatus.PENDING if limit.status is LimitStatus.DISABLED else LimitStatus.DISABLED
         self.limitsChanged.emit()
 
-    def _limit_float(self, key):
-        return float(str(self.limit_values[key]).strip())
-
-    #: The axis each tool limit is on.
-    TOOL_LIMIT_AXIS = {key: axis for axis, keys in TOOL_LIMIT_KEYS.items() for key in keys}
     #: What of a tool limit's value is its axis's: X's are diameters, the
     #: axis goes by the radius.
-    AXIS_FACTOR = {"x": 0.5, "z": 1.0}
+    AXIS_FACTOR = {Axis.X: 0.5, Axis.Z: 1.0}
 
     def _current_offsets(self):
-        return {"x": self.positions.getXPosition().offset,
-                "z": self.positions.getZPosition().offset}
+        return {Axis.X: self.positions.getXPosition().offset,
+                Axis.Z: self.positions.getZPosition().offset}
 
-    def _tool_limit_on_machine(self, key):
+    def _tool_limit_on_machine(self, kind: LimitKind) -> float:
         """Where a tool limit, set in the current loaded tool's coordinates,
         is on the machine: the axis's offset (work offset, G92, tool) plus it."""
-        axis = self.TOOL_LIMIT_AXIS[key]
-        return self._offsets[axis] + self.AXIS_FACTOR[axis] * self._limit_float(key)
+        axis = kind.axis
+        return self._offsets[axis] + self.AXIS_FACTOR[axis] * self.limits[kind].value
 
-    def _toggle_tool_limit(self, key):
-        self._toggle_status(key)
+    def _toggle_tool_limit(self, kind: LimitKind) -> None:
+        self._toggle_status(kind)
         self._offsets = self._current_offsets()
-        self.limitsHandler.setToolLimit(key, self._tool_limit_on_machine(key))
-        self.limitsHandler.setToolLimitActive(key, self.limit_status[key] is not LimitStatus.DISABLED)
+        self.limitsHandler.setToolLimit(kind, self._tool_limit_on_machine(kind))
+        self.limitsHandler.setToolLimitActive(kind, self.limits[kind].on)
 
     def _follow_offsets(self, pos=None):
         """The tool limits are in the coordinates of the current loaded tool:
@@ -351,21 +329,21 @@ class TeachInLatheDroViewModel(QObject):
             return
         self._offsets = offsets
         following = {}
-        for key, axis in self.TOOL_LIMIT_AXIS.items():
-            if axis in moved and self.limit_status[key] is not LimitStatus.DISABLED:
-                self.limit_status[key] = LimitStatus.PENDING
-                following[key] = self._tool_limit_on_machine(key)
+        for axis in moved:
+            for kind in TOOL_LIMITS[axis]:
+                limit = self.limits[kind]
+                if limit.on:
+                    limit.status = LimitStatus.PENDING
+                    following[kind] = self._tool_limit_on_machine(kind)
         if following:
             log.debug("offsets now %s: limits follow to %s", offsets, following)
             self.limitsHandler.moveToolLimits(following)
 
     def tailstockLimitToggle(self):
-        self._toggle_status("tailstock")
-        self.limitsHandler.setTailstockLimit(self._limit_float("tailstock"))
-        self.limitsHandler.setTailstockLimitActive(self.limit_status["tailstock"] is not LimitStatus.DISABLED)
-
-    def _status_text(self, status):
-        return "Disable Limit" if status in (LimitStatus.ENABLED, LimitStatus.REACHED) else "Pending..." if status == LimitStatus.PENDING else "Enable Limit"
+        tailstock = self.limits[LimitKind.TAILSTOCK]
+        self._toggle_status(LimitKind.TAILSTOCK)
+        self.limitsHandler.setTailstockLimit(tailstock.value)
+        self.limitsHandler.setTailstockLimitActive(tailstock.on)
 
     def updateUnits(self, units=None):
         if units is None:
@@ -385,7 +363,7 @@ class TeachInLatheDroViewModel(QObject):
 
     @pyqtSlot()
     def xZeroClicked(self):
-        if not self._tool_set["x"]:
+        if not self._tool_set[Axis.X]:
             return
         self.isXAbs = False
         self.lastXAbsValue = self.currentXAbsValue
@@ -393,7 +371,7 @@ class TeachInLatheDroViewModel(QObject):
 
     @pyqtSlot()
     def zZeroClicked(self):
-        if not self._tool_set["z"]:
+        if not self._tool_set[Axis.Z]:
             return
         self.isZAbs = False
         self.lastZAbsValue = self.currentZAbsValue
@@ -401,7 +379,7 @@ class TeachInLatheDroViewModel(QObject):
 
     @pyqtSlot()
     def xAbsRelClicked(self):
-        if not self._tool_set["x"]:
+        if not self._tool_set[Axis.X]:
             return
         self.isXAbs = not self.isXAbs
         if self.isXAbs:
@@ -410,7 +388,7 @@ class TeachInLatheDroViewModel(QObject):
 
     @pyqtSlot()
     def zAbsRelClicked(self):
-        if not self._tool_set["z"]:
+        if not self._tool_set[Axis.Z]:
             return
         self.isZAbs = not self.isZAbs
         if self.isZAbs:
@@ -434,7 +412,7 @@ class TeachInLatheDroViewModel(QObject):
             datum_value = float(value)
         except Exception:
             return
-        if not self._tool_set["z"]:
+        if not self._tool_set[Axis.Z]:
             # A tool with no Z offset yet: this point is its Z - the offset
             # taken here, the tool reading the value here - as touching off
             # Z at it and setting the datum there would. The datum stays.
@@ -611,26 +589,23 @@ class TeachInLatheDroViewModel(QObject):
     def xToolSet(self):
         """The current loaded tool has its X offset: its X coordinate means
         something - else none is shown, and its X tool limits are off."""
-        return self._tool_set["x"]
+        return self._tool_set[Axis.X]
 
     @pyqtProperty(bool, notify=toolStateChanged)
     def zToolSet(self):
-        return self._tool_set["z"]
+        return self._tool_set[Axis.Z]
 
-    def _limit_available(self, key):
+    def _limit_available(self, kind: LimitKind) -> bool:
         """A tool limit only with the tool's offset on its axis; the machine's
         always."""
-        for axis, keys in self.TOOL_LIMIT_KEYS.items():
-            if key in keys:
-                return self._tool_set[axis]
-        return True
+        return self._tool_set[kind.axis] if kind.is_tool_limit else True
 
     def _on_tool_state(self, *_args):
         self._tool_outline_key = None
         self.toolDrawingChanged.emit()
         holder = self._tool_library.current_holder
         has_tool = holder is not None and holder.has_tool
-        state = {"x": has_tool and holder.x_touched, "z": has_tool and holder.z_touched}
+        state = {Axis.X: has_tool and holder.x_touched, Axis.Z: has_tool and holder.z_touched}
         if state == self._tool_set:
             return
         self._tool_set = state
@@ -638,21 +613,21 @@ class TeachInLatheDroViewModel(QObject):
             if is_set:
                 continue
             # nothing relative to a coordinate there is none of
-            if axis == "x":
+            if axis is Axis.X:
                 self.isXAbs, self.lastXAbsValue = True, 0
             else:
                 self.isZAbs, self.lastZAbsValue = True, 0
             # and no tool limit left on, kept to an offset the tool has not
-            for key in self.TOOL_LIMIT_KEYS[axis]:
-                if self.limit_status[key] is not LimitStatus.DISABLED:
-                    self._turn_off_tool_limit(key)
+            for kind in TOOL_LIMITS[axis]:
+                if self.limits[kind].on:
+                    self._turn_off_tool_limit(kind)
         self.toolStateChanged.emit()
         self.limitsChanged.emit()
         self.updateDro()
 
-    def _turn_off_tool_limit(self, key):
-        self.limit_status[key] = LimitStatus.DISABLED
-        self.limitsHandler.setToolLimitActive(key, False)
+    def _turn_off_tool_limit(self, kind: LimitKind) -> None:
+        self.limits[kind].status = LimitStatus.DISABLED
+        self.limitsHandler.setToolLimitActive(kind, False)
 
     # ── the machine limits, as drawn on the back of the limits panel ──────
 
@@ -667,14 +642,8 @@ class TeachInLatheDroViewModel(QObject):
         ``positions`` [{name, x, z, set}] - M6 (the tool change position), G28, G30."""
         from teachinlathe.core.ini_repository import ini_repository
         travel = self.limitsHandler.getDefaultMachineLimits()
-        try:
-            tailstock = float(str(self.limit_values["tailstock"]).strip())
-        except ValueError:
-            tailstock = None
-        try:
-            chuck = float(str(self.limit_values["chuck"]).strip())
-        except ValueError:
-            chuck = None
+        tailstock = self.limits[LimitKind.TAILSTOCK]
+        chuck = self._chuck_limit
         tc_x, tc_z, _custom = self._predefined.tool_change_position()
         positions = [{"name": "M6", "x": tc_x, "z": tc_z, "set": self._predefined.tool_change_set}]
         for name, (x, z), is_set in (("G28", self._predefined.g28_position(), self._predefined.g28_set),
@@ -684,8 +653,8 @@ class TeachInLatheDroViewModel(QObject):
             "travel": {"xMin": travel.x_min_limit, "xMax": travel.x_max_limit,
                        "zMin": travel.z_min_limit, "zMax": travel.z_max_limit},
             "home": {"x": ini_repository().axis_home("x"), "z": ini_repository().axis_home("z")},
-            "tailstock": tailstock,
-            "tailstockOn": self.limit_status["tailstock"] is not LimitStatus.DISABLED,
+            "tailstock": tailstock.value,
+            "tailstockOn": tailstock.on,
             "chuck": chuck if chuck is not None else 0.0,
             "chuckSet": chuck is not None,
             "positions": [p for p in positions if p["x"] is not None and p["z"] is not None],
@@ -769,13 +738,23 @@ class TeachInLatheDroViewModel(QObject):
     #: bounds (+1 the upper, -1 the lower), the computed limit it takes
     #: (MachineLimits' field) and the limits that set it.
     LIMIT_PINS = (
-        (TeachInLatheComponent.PinAxisLimitXMin, "x", -1, "x_min_limit", ("xMinus",)),
-        (TeachInLatheComponent.PinAxisLimitXMax, "x", +1, "x_max_limit", ("xPlus",)),
-        (TeachInLatheComponent.PinAxisLimitZMin, "z", -1, "z_min_limit", ("zMinus",)),
-        (TeachInLatheComponent.PinAxisLimitZMax, "z", +1, "z_max_limit", ("zPlus", "tailstock")),
+        (TeachInLatheComponent.PinAxisLimitXMin, Axis.X, -1, "x_min_limit", (LimitKind.X_MINUS,)),
+        (TeachInLatheComponent.PinAxisLimitXMax, Axis.X, +1, "x_max_limit", (LimitKind.X_PLUS,)),
+        (TeachInLatheComponent.PinAxisLimitZMin, Axis.Z, -1, "z_min_limit", (LimitKind.Z_MINUS,)),
+        (TeachInLatheComponent.PinAxisLimitZMax, Axis.Z, +1, "z_max_limit",
+         (LimitKind.Z_PLUS, LimitKind.TAILSTOCK)),
     )
     #: How near a limit the axis counts as on it (REACHED).
     LIMIT_REACHED_TOLERANCE = 0.005
+
+    def _is_chuck_reached(self, z: float) -> bool:
+        """Whether Z is on the workholding's limit (the chuck's) while it is
+        the Z- limit in use - not a tool limit past it."""
+        chuck = self._chuck_limit
+        if chuck is None:
+            return False
+        in_use = abs(self.currentMachineLimits.z_min_limit - chuck) < 1e-9
+        return in_use and z - chuck < self.LIMIT_REACHED_TOLERANCE
 
     def onAbsPositionUpdated(self, pos=None):
         """Put the computed limits on the machine, each pin from here alone.
@@ -790,11 +769,11 @@ class TeachInLatheDroViewModel(QObject):
         """
         if self.currentMachineLimits is None:
             return
-        statuses = dict(self.limit_status)
-        position = {"x": self.positions.getXPosition().machinePosition,
-                    "z": self.positions.getZPosition().machinePosition}
+        statuses = {kind: limit.status for kind, limit in self.limits.items()}
+        position = {Axis.X: self.positions.getXPosition().machinePosition,
+                    Axis.Z: self.positions.getZPosition().machinePosition}
 
-        for pin_name, axis, side, field, keys in self.LIMIT_PINS:
+        for pin_name, axis, side, field, kinds in self.LIMIT_PINS:
             limit = getattr(self.currentMachineLimits, field)
             pin = self.latheComponent.comp.getPin(pin_name)
             at = position[axis]
@@ -807,11 +786,16 @@ class TeachInLatheDroViewModel(QObject):
                 in_use = LimitStatus.REACHED if reached else LimitStatus.ENABLED
             else:
                 in_use = LimitStatus.PENDING
-            for key in keys:
-                if self.limit_status[key] is not LimitStatus.DISABLED:
-                    self.limit_status[key] = in_use
+            for kind in kinds:
+                if self.limits[kind].on:
+                    self.limits[kind].status = in_use
+
+        chuck_reached = self._is_chuck_reached(position[Axis.Z])
+        chuck_changed = chuck_reached != self._chuck_reached
+        self._chuck_reached = chuck_reached
 
         # every position update comes here: the screen is told only of a change
-        if self.limit_status != statuses or self.previousMachineLimits is not self.currentMachineLimits:
+        changed = any(limit.status is not statuses[kind] for kind, limit in self.limits.items())
+        if chuck_changed or changed or self.previousMachineLimits is not self.currentMachineLimits:
             self.previousMachineLimits = self.currentMachineLimits
             self.limitsChanged.emit()

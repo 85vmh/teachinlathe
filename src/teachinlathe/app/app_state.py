@@ -90,7 +90,8 @@ class AppState(QObject):
         self._conversational_store = DomainStore('Conversational', True, self)
         self._programs_store = DomainStore('Programs', True, self)
         self._tools_store = DomainStore('Tool Library', True, self)
-        self._machine_settings_store = DomainStore('Machine Settings', True, self)
+        # No title: the Machine / Performance tabs are in its place
+        self._machine_settings_store = DomainStore('', True, self)
         self._stores = {
             'manual': self._manual_store,
             'conversational': self._conversational_store,

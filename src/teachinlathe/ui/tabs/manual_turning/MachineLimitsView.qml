@@ -32,9 +32,9 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import common
-import common.touchable_input
 import tabs.conversational
 import theme
+import TeachInLathe
 import tabs.conversational.profile_canvas
 import "../conversational/profile_canvas/arrow.js" as Arrow
 
@@ -592,72 +592,39 @@ Rectangle {
         anchors.right: parent.right
         anchors.top: parent.top
         anchors.margins: Theme.spacingLarge
-        height: tailstockCard.height
+        height: Math.max(tailstockCard.height, chuckCard.height)
 
-        // Chuck Limit: its Z, machine coordinates - the line is drawn there
-        Rectangle {
+        // The current workholding, in place of the chuck limit: its Z,
+        // machine coordinates - the line is drawn there
+        WorkholdingLimitCard {
             id: chuckCard
             anchors.left: parent.left
-            width: tailstockCard.width
-            height: tailstockCard.height
-            radius: Theme.radius
-            color: Theme.surfaceSunken
-            border.color: root.chuckColor
+            viewModel: WorkholdingViewModel
+            normalBorderColor: root.chuckColor
+            // only the limit: what the map shows
+            showSpindle: false
+            reached: root.viewModel.chuckReached
+            buttonHeight: tailstockCard.buttonHeight
+            contentMargin: tailstockCard.contentMargin
+            sectionSpacing: tailstockCard.sectionSpacing
             // keeps taps on the card from panning the canvas
-            MouseArea { anchors.fill: parent }
-
-            ColumnLayout {
-                anchors.fill: parent
-                anchors.margins: tailstockCard.contentMargin
-                spacing: 0
-
-                Text {
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: tailstockCard.buttonHeight
-                    text: "Chuck Limit"
-                    font.pixelSize: Theme.fontBody
-                    font.bold: true
-                    horizontalAlignment: Text.AlignHCenter
-                    verticalAlignment: Text.AlignVCenter
-                }
-                Rectangle {
-                    Layout.fillWidth: true
-                    Layout.topMargin: tailstockCard.sectionSpacing
-                    Layout.bottomMargin: tailstockCard.sectionSpacing
-                    height: Theme.hairline
-                    color: Theme.outline
-                }
-                NumpadField {
-                    Layout.fillWidth: true
-                    value: root.viewModel.chuckValue
-                    settingName: "smart_numpad.chuck-limit"
-                    description: "Chuck limit, Z in machine coordinates"
-                    hAlign: Text.AlignRight
-                    formatter: tailstockCard.formatLimitValue
-                    parser: function(s) { return String(s) }
-                    onOpenRequested: function(field) { root.openNumPadRequested(field) }
-                    onValueCommitted: function(value) {
-                        root.viewModel.commitLimit("chuck", tailstockCard.formatLimitValue(value))
-                    }
-                }
-            }
+            MouseArea { anchors.fill: parent; z: -1 }
         }
 
         // Tailstock Limit: as the front's
         TeachableLimit {
             id: tailstockCard
             anchors.right: parent.right
-            title: "Tailstock Limit"
+            limitName: "Tailstock"
             value: root.viewModel.tailstockValue
             settingName: "smart_numpad.tailstock-limit"
             description: "Tailstock limit"
             status: root.viewModel.tailstockStatus
-            toggleText: root.viewModel.tailstockToggleText
             toggleEnabled: root.viewModel.tailstockToggleEnabled
-            onTeachClicked: root.viewModel.teachLimit("tailstock")
-            onToggleClicked: root.viewModel.toggleLimit("tailstock")
+            onTeachClicked: root.viewModel.teachLimit(LimitKind.TAILSTOCK)
+            onToggleClicked: root.viewModel.toggleLimit(LimitKind.TAILSTOCK)
             onOpenNumPadRequested: function(field) { root.openNumPadRequested(field) }
-            onCommitted: function(value) { root.viewModel.commitLimit("tailstock", value) }
+            onCommitted: function(value) { root.viewModel.commitLimit(LimitKind.TAILSTOCK, value) }
             // keeps taps on the card from panning the canvas
             MouseArea { anchors.fill: parent; z: -1 }
         }

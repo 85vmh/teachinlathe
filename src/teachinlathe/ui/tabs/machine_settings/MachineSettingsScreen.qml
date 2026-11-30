@@ -10,8 +10,10 @@ Rectangle {
     id: root
 
     required property var viewModel
-    required property var fixturesViewModel
-    property var positionsViewModel: null
+    required property var workholdingViewModel
+    // The title bar's area (AppShell.titleBarArea): the pages' tabs, in place
+    // of a title.
+    property Item titleBar: null
 
     color: Theme.surfaceAlt
 
@@ -25,9 +27,9 @@ Rectangle {
 
     SegmentedTabs {
         id: pages
-        anchors.top: parent.top
-        anchors.left: parent.left
-        anchors.margins: 24
+        parent: root.titleBar
+        visible: root.titleBar !== null && root.visible
+        anchors.centerIn: parent
         width: 420
         labels: ["Machine", "Performance"]
         currentIndex: root.page
@@ -37,14 +39,27 @@ Rectangle {
     // made only while it is shown: its charts draw nothing otherwise
     Loader {
         anchors.fill: parent
-        anchors.topMargin: pages.height + 36
         active: root.page === root.performancePage
         source: "DiagnosticsPage.qml"
     }
 
+    // The Machine page: the workholdings down the left, the settings beside them.
+    WorkholdingPane {
+        id: workholdings
+        anchors.left: parent.left
+        anchors.top: parent.top
+        anchors.bottom: parent.bottom
+        width: 300
+        visible: root.page === root.machinePage
+        viewModel: root.workholdingViewModel
+    }
+
     Flickable {
-        anchors.fill: parent
-        anchors.topMargin: pages.height + 36
+        anchors.left: workholdings.right
+        anchors.leftMargin: Theme.paneGap
+        anchors.right: parent.right
+        anchors.top: parent.top
+        anchors.bottom: parent.bottom
         contentHeight: content.implicitHeight + 48
         clip: true
         visible: root.page === root.machinePage
@@ -90,36 +105,6 @@ Rectangle {
                         checked: root.viewModel.chipbreakAvailable
                         onToggledTo: function(on) { root.viewModel.chipbreakAvailable = on }
                     }
-                }
-            }
-
-            GroupPanel {
-                title: "Workholding"
-                Layout.fillWidth: true
-
-                content: Flickable {
-                    implicitHeight: 250
-                    contentWidth: fixtureRow.width
-                    flickableDirection: Flickable.HorizontalFlick
-                    clip: true
-
-                    Row {
-                        id: fixtureRow
-                        spacing: 10
-
-                        Repeater {
-                            model: root.fixturesViewModel
-                                   ? root.fixturesViewModel.fixtures : []
-
-                            delegate: FixtureCard {
-                                fixture: modelData
-                                onSelected: function(index) { root.fixturesViewModel.selectFixture(index) }
-                                onTeachRequested: root.fixturesViewModel.teachZMinusLimit()
-                            }
-                        }
-                    }
-
-                    ScrollBar.horizontal: ScrollBar { policy: ScrollBar.AlwaysOn }
                 }
             }
 

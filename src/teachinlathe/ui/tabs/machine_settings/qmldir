@@ -1,9 +1,9 @@
 module tabs.machine_settings
 DiagnosticsPage 1.0 DiagnosticsPage.qml
 DiagnosticsPanel 1.0 DiagnosticsPanel.qml
-FixtureCard 1.0 FixtureCard.qml
 GroupPanel 1.0 GroupPanel.qml
 MachineSettingsScreen 1.0 MachineSettingsScreen.qml
 NotReadyScreen 1.0 NotReadyScreen.qml
 StatusRow 1.0 StatusRow.qml
 ToolsRow 1.0 ToolsRow.qml
+WorkholdingPane 1.0 WorkholdingPane.qml

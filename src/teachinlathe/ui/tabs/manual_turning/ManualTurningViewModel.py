@@ -268,6 +268,11 @@ class ManualTurningViewModel(QObject):
     def chipbreakAvailable(self):
         return self._use_case.chipbreak_available
 
+    # Whether it can be turned on now: available, and not on an angled feed
+    @pyqtProperty(bool, notify=feedValuesChanged)
+    def chipbreakOffered(self):
+        return self._use_case.chipbreak_offered
+
     @pyqtSlot(bool)
     def setChipbreak(self, enabled):
         self._use_case.set_chipbreak(enabled)
@@ -495,6 +500,8 @@ class ManualTurningViewModel(QObject):
     def _on_angle_feed_changed(self, enabled):
         self._angle_feed_active = bool(enabled)
         self.joystickStateChanged.emit()
+        # ChipBreak is not offered on an angled feed
+        self.feedValuesChanged.emit()
 
     @pyqtSlot()
     def toggleAngleFeedFromJoystick(self):

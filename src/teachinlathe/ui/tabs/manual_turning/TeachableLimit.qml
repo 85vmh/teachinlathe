@@ -4,16 +4,19 @@ import QtQuick.Layouts
 import common.touchable_input
 import theme
 import common
+import TeachInLathe
 
-Rectangle {
+// A limit to teach or type, and turn on: its border says its status - and
+// flashes red while the axis is on it (LimitFrame).
+LimitFrame {
     id: root
 
-    property string title: ""
+    //: What it limits, in its button: "X-", "Tailstock".
+    property string limitName: ""
     property string value: "--none--"
     property string settingName: ""
     property string description: ""
-    property int status: 1
-    property string toggleText: "Enable Limit"
+    property int status: LimitStatus.DISABLED
     property bool toggleEnabled: false
     property bool teachEnabled: true
     //: Whether the limit can be used at all: a tool limit only with the
@@ -27,19 +30,17 @@ Rectangle {
     signal teachClicked()
     signal toggleClicked()
     signal openNumPadRequested(Item field)
-    signal committed(string value)
+    signal committed(real value)
 
     readonly property color disabledColor: "#323232"
     readonly property color enabledColor: Theme.accentStrong
     readonly property color pendingColor: Theme.warning
-    readonly property color reachedColor: "#ff0000"
-    readonly property color activeColor: status === 0 ? enabledColor : status === 2 ? pendingColor : status === 3 ? reachedColor : disabledColor
-    readonly property string limitName: title.indexOf("Limit ") === 0 ? title.substring(6) : title.replace(" Limit", "")
-    readonly property string limitActionText: toggleText.indexOf("Disable") === 0
-        ? "Disable " + limitName + " Limit"
-        : toggleText.indexOf("Pending") === 0
-            ? toggleText
-            : "Enable " + limitName + " Limit"
+    readonly property bool limitDisabled: status === LimitStatus.DISABLED
+    //: The button: what tapping it does - or that it waits for the axis to
+    //: come back inside the limit.
+    readonly property string limitActionText: limitDisabled ? "Enable " + limitName + " Limit"
+        : status === LimitStatus.PENDING ? "Pending..."
+        : "Disable " + limitName + " Limit"
     function formatLimitValue(v) {
         if (v === null || v === undefined || v === "" || v === "--none--") {
             return (v === null || v === undefined) ? "" : String(v)
@@ -52,12 +53,12 @@ Rectangle {
     // the toggle's text, whichever is wider
     width: Math.max(teachRow.implicitWidth, toggleButton.implicitWidth) + contentMargin * 2
     height: contentMargin * 2 + buttonHeight * 2 + sectionSpacing * 2 + 1
-    radius: Theme.radius
-    color: Theme.surfaceSunken
     enabled: available
     opacity: available ? 1.0 : 0.4
-    border.color: activeColor
-    border.width: status === 1 ? 1 : 3
+    reached: status === LimitStatus.REACHED
+    normalBorderColor: limitDisabled ? disabledColor
+                       : status === LimitStatus.PENDING ? pendingColor : enabledColor
+    normalBorderWidth: limitDisabled ? 1 : 3
 
     ColumnLayout {
         anchors.fill: parent
@@ -91,7 +92,7 @@ Rectangle {
                 id: limitInput
                 Layout.fillWidth: true
                 Layout.preferredWidth: root.inputWidth
-                enabled: root.status === 1
+                enabled: root.limitDisabled
                 // the view model's value, always: a value typed in and one
                 // taught both come back through it - assigning the field's
                 // value here would cut it off, and TeachIn would no longer
@@ -104,12 +105,12 @@ Rectangle {
                 parser: function(s) { return String(s) }
                 onOpenRequested: function(field) { root.openNumPadRequested(field) }
                 onValueCommitted: function(value) {
-                    root.committed(root.formatLimitValue(value))
+                    root.committed(Number(value))
                 }
             }
 
             TeachInButton {
-                enabled: root.teachEnabled && root.status === 1
+                enabled: root.teachEnabled && root.limitDisabled
                 onClicked: root.teachClicked()
             }
         }

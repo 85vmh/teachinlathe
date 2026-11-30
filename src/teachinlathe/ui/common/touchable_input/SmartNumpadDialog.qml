@@ -10,6 +10,10 @@
 // Two modes:
 //   • "select"  — predefined value buttons (when the JSON entry has options)
 //   • "numpad"  — numeric keypad, NumpadKeypad (default / "Other values..." / no options)
+//
+// A spindle speed is held to the current workholding's Max RPM (the view
+// model's capValue): the predefined values above it are disabled, and a value
+// typed above it is brought down to it.
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -36,6 +40,9 @@ NumpadPopup {
     property bool   hasOptions: false
     // view state: what the open numpad offers
     property string valueType: ""
+    // view state: what the open numpad offers - the most it takes, null for
+    // no cap (a spindle speed: the current workholding's Max RPM)
+    property var    capValue: null
     // view state: what the open numpad offers
     property string mode: "numpad"          // "select" | "numpad"
     // the select mode's buttons
@@ -65,6 +72,7 @@ NumpadPopup {
         root.options    = cfg.options || []
         root.hasOptions = !!cfg.hasOptions
         root.valueType  = cfg.valueType || ""
+        root.capValue   = (cfg.capValue === null || cfg.capValue === undefined) ? null : Number(cfg.capValue)
 
         var title = (descriptionOverride && String(descriptionOverride).length > 0)
                       ? descriptionOverride
@@ -76,8 +84,14 @@ NumpadPopup {
         root.open()
     }
 
+    function _capped(value) {
+        var n = Number(value)
+        if (root.capValue === null || isNaN(n) || n <= root.capValue) return value
+        return root.capValue
+    }
+
     function _accept(value) {
-        var v = String(value)
+        var v = String(_capped(value))
         if (root.targetField && root.targetField.commit) {
             root.targetField.commit(v)
         }
@@ -129,6 +143,8 @@ NumpadPopup {
                             width: optionsFlow.btnW
                             height: root.optionHeight
                             text: String(modelData)
+                            // above the cap: offered, not taken
+                            enabled: root.capValue === null || Number(modelData) <= root.capValue
                             font.pixelSize: root.optionFontSize
                             onClicked: root._accept(modelData)
                         }

@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import tabs.programs.program_loaded
+import common
 import theme
 
 // Sits between the top bar and the backplot. Shows, each in its own box, the

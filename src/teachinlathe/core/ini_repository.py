@@ -70,6 +70,12 @@ AXIS_UNITS = "UNITS"
 MIN_LIMIT = "MIN_LIMIT"
 MAX_LIMIT = "MAX_LIMIT"
 
+# [SPINDLE_<n>], e.g. [SPINDLE_0]
+SPINDLE_SECTION = "SPINDLE_{}"
+MAX_FORWARD_VELOCITY = "MAX_FORWARD_VELOCITY"
+#: The spindle's maximum RPM when the INI does not say.
+SPINDLE_MAX_RPM_FALLBACK = 3000
+
 # [JOINT_<n>], e.g. [JOINT_0]
 JOINT_SECTION = "JOINT_{}"
 JOINT_HOME = "HOME"
@@ -315,6 +321,18 @@ class IniRepository:
             log.error("[%s] has a non-numeric MIN_LIMIT/MAX_LIMIT: %r / %r",
                       section, low, high)
             return None
+
+    @property
+    def spindle_max_rpm(self) -> int:
+        """``[SPINDLE_0] MAX_FORWARD_VELOCITY``, the most the spindle turns
+        at, in RPM; SPINDLE_MAX_RPM_FALLBACK when the INI does not say."""
+        raw = self.find(SPINDLE_SECTION.format(0), MAX_FORWARD_VELOCITY)
+        try:
+            return int(round(float(raw)))
+        except (TypeError, ValueError):
+            log.warning("no [SPINDLE_0] MAX_FORWARD_VELOCITY in the INI, assuming %d RPM",
+                        SPINDLE_MAX_RPM_FALLBACK)
+            return SPINDLE_MAX_RPM_FALLBACK
 
     def axis_home(self, axis: str) -> float:
         """Where *axis* (a letter) is once homed: its joint's ``HOME`` - the

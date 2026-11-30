@@ -23,7 +23,7 @@ from teachinlathe.core.tool_library_repository import (
     ToolLibraryRepository, tool_library_repository,
 )
 from teachinlathe.events.logic.events_use_case import EventsUseCase, events_use_case
-from teachinlathe.machine.model.fixtures import LatheFixturesRepository
+from teachinlathe.machine.logic.workholding_use_case import WorkholdingUseCase, workholding_use_case
 
 log = logging.getLogger(__name__)
 
@@ -39,7 +39,9 @@ class Application:
         self.machine: MachineRepository = machine_repository()
         self.hal: TeachInLatheComponent = TeachInLatheComponent()
         self.tool_library: ToolLibraryRepository = tool_library_repository()
-        self.fixtures: LatheFixturesRepository = LatheFixturesRepository()
+        # what holds the work: the current one's Z-minus is the chuck limit
+        self.workholding: WorkholdingUseCase = workholding_use_case()
+        self.workholding.attach_hal(self.hal)
         self.diagnostics = self._make_diagnostics()
         log.info("application ready")
 

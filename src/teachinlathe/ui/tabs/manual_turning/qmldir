@@ -1,5 +1,6 @@
 module tabs.manual_turning
 HandwheelToggle 1.0 HandwheelToggle.qml
+LimitFrame 1.0 LimitFrame.qml
 LimitsPanel 1.0 LimitsPanel.qml
 MachineLimitsView 1.0 MachineLimitsView.qml
 ManualFeedPanel 1.0 ManualFeedPanel.qml
@@ -15,3 +16,4 @@ TeachInLatheDroRoot 1.0 TeachInLatheDroRoot.qml
 TeachableLimit 1.0 TeachableLimit.qml
 TouchOffCanvas 1.0 TouchOffCanvas.qml
 TouchOffDialog 1.0 TouchOffDialog.qml
+WorkholdingLimitCard 1.0 WorkholdingLimitCard.qml

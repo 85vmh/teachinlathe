@@ -53,6 +53,8 @@ TextField {
     color: "transparent"
     selectedTextColor: "transparent"
     selectionColor: "transparent"
+    // the placeholder is drawn by displayText below, not by the TextField
+    placeholderTextColor: "transparent"
 
     Item {
         id: contentClip

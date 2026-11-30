@@ -23,7 +23,8 @@ from teachinlathe.app.app_shell_qml import AppShellBridge
 from teachinlathe.app.events_view_model import EventsViewModel
 from teachinlathe.ui.tabs.programs.backplot import register_qml_types as register_backplot_type
 from teachinlathe.ui.tabs.conversational.ConversationalViewModel import ConversationalViewModel
-from teachinlathe.ui.tabs.machine_settings.FixturesViewModel import FixturesViewModel
+from teachinlathe.machine.logic.workholding_use_case import current_max_rpm
+from teachinlathe.ui.tabs.machine_settings.WorkholdingViewModel import WorkholdingViewModel
 from teachinlathe.ui.tabs.machine_settings.MachineViewModel import MachineViewModel
 from teachinlathe.ui.tabs.manual_turning.ManualTabViewModel import ManualTabViewModel
 from teachinlathe.ui.common.touchable_input.numpad_dialog_viewmodel import NumpadDialogViewModel
@@ -50,7 +51,6 @@ class AppWindow(QObject):
         self.appRoot = None
 
         self.appState = AppState(self)
-        self.fixture_repository = application.fixtures
         self.latheComponent = application.hal
 
         # The view exists first: the view models register themselves on its
@@ -62,10 +62,9 @@ class AppWindow(QObject):
         self._loadScene()
         self._connectScreens()
 
-        initial_fixture = self.fixture_repository.getCurrentFixture()
-        if initial_fixture:
-            LOG.info("initial fixture: %s", initial_fixture.description)
-            self.onChuckLimitChanged(initial_fixture.z_minus_limit)
+        workholding = self.application.workholding.current
+        LOG.info("current workholding: %s", workholding.name)
+        self.onChuckLimitChanged(workholding.z_minus)
 
     # ── construction ────────────────────────────────────────────────────────
 
@@ -80,11 +79,11 @@ class AppWindow(QObject):
         self.toolsTabViewModel = ToolsTabViewModel(self.appShellBridge, self)
         # The numpad the Manual and Tool Library screens open: it remembers
         # the last value entered for each setting.
-        self.numpadDialogViewModel = NumpadDialogViewModel(self)
+        self.numpadDialogViewModel = NumpadDialogViewModel(self, rpm_cap=current_max_rpm)
 
         self.machineViewModel = MachineViewModel(self)
-        self.fixturesViewModel = FixturesViewModel(self)
-        self.fixturesViewModel.chuckLimitChanged.connect(self.onChuckLimitChanged)
+        self.workholdingViewModel = WorkholdingViewModel(self.application.workholding, self)
+        self.application.workholding.chuckLimitChanged.connect(self.onChuckLimitChanged)
 
         self.programsViewModel = ProgramsViewModel(self.appShellBridge, self.appState.navigationStore, self)
         self.conversationalViewModel = ConversationalViewModel(self.appShellBridge, self)
@@ -169,7 +168,7 @@ class AppWindow(QObject):
             ("ConversationalViewModel", self.conversationalViewModel),
             ("ProgramsViewModel", self.programsViewModel),
             ("MachineViewModel", self.machineViewModel),
-            ("FixturesViewModel", self.fixturesViewModel),
+            ("WorkholdingViewModel", self.workholdingViewModel),
             ("DiagnosticsViewModel", self.diagnosticsViewModel),
             # Used by more than one tab: the numpad the Manual and Tool Library
             # screens open, and the machine's position for the Teach buttons.
@@ -182,6 +181,10 @@ class AppWindow(QObject):
         qmlRegisterUncreatableType(ToolCard, QML_MODULE, 1, 0, "an operation's editor makes it", "ToolCard")
         from teachinlathe.ui.tabs.tool_library.card_kind import CardKind
         qmlRegisterUncreatableType(CardKind, QML_MODULE, 1, 0, "a tool view's card is one", "CardKind")
+        from teachinlathe.ui.tabs.manual_turning.TeachInLatheDroViewModel import LimitKindType, LimitStatusType
+        qmlRegisterUncreatableType(LimitStatusType, QML_MODULE, 1, 0, "a limit's status is one",
+                                   "LimitStatus")
+        qmlRegisterUncreatableType(LimitKindType, QML_MODULE, 1, 0, "a limit is one", "LimitKind")
         qmlRegisterUncreatableType(PauseToInspect, QML_MODULE, 1, 0, "M1Parameters.qml uses its enum",
                                    "PauseToInspect")
 

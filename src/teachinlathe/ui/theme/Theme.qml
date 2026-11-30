@@ -175,6 +175,7 @@ QtObject {
     readonly property color dangerSoft: "#ffebee"   // 4
     readonly property color dangerPressed: "#b71c1c"
     readonly property color redHighlight: "#ff0000"   // the tool tip cross
+    readonly property color limitReached: "#ff0000"   // a limit the axis is on (LimitFrame)
     readonly property color warning:    "#ff9800"   // the manual tab already
                                                     // called this warningColor
                                                     // in three files

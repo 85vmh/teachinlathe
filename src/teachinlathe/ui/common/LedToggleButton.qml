@@ -1,7 +1,8 @@
 import QtQuick
 import theme
 
-// A program option that stays on: the app bar's Back button, with a lamp at
+// An option that stays on (a program option, a workholding's oriented stop):
+// the app bar's Back button, with a lamp at
 // its start that is green while the option is on. One line of text.
 Rectangle {
     id: root

@@ -1,7 +1,7 @@
 // LimitsPanel.qml — scalable Machine Limits + Tool Limits panel.
 //
 // Layout (ColumnLayout, 2 rows):
-//   Row 1 — Machine Limits: Chuck Limit (left) | label (center) | Tailstock (right)
+//   Row 1 — Machine Limits: the workholding (left) | label (center) | Tailstock (right)
 //            From the label a line runs out each way to above its card, then
 //            turns down and ends in an arrow on the card's top. The cards
 //            hang below the line, into the corners the cross leaves free.
@@ -11,8 +11,8 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
-import common.touchable_input   // NumpadField
 import theme
+import TeachInLathe
 
 Rectangle {
     id: root
@@ -89,14 +89,6 @@ Rectangle {
         }
     }
 
-    function formatLimitValue(v) {
-        if (v === null || v === undefined || v === "" || v === "--none--") {
-            return (v === null || v === undefined) ? "" : String(v)
-        }
-        var numberValue = Number(String(v).trim())
-        return isNaN(numberValue) ? String(v) : numberValue.toFixed(3)
-    }
-
     ColumnLayout {
         anchors.fill: parent
         anchors.margins: 1
@@ -121,7 +113,7 @@ Rectangle {
                 fromX: machineLimitsLabel.x
                 toX: chuckBox.x + chuckBox.width / 2
                 lineY: machineRow.lineY
-                toY: machineRow.cardTop
+                toY: chuckBox.y
             }
             ElbowArrow {
                 fromX: machineLimitsLabel.x + machineLimitsLabel.width
@@ -151,58 +143,18 @@ Rectangle {
                 }
             }
 
-            // Chuck Limit (left, under its arrow) — the tailstock card's
-            // size: its name where that has its toggle, then the value.
-            Rectangle {
+            // The current workholding (left, under its arrow), in place of
+            // the chuck limit - its top on the tailstock card's.
+            WorkholdingLimitCard {
                 id: chuckBox
                 anchors.left: parent.left
                 anchors.leftMargin: 16
                 y: machineRow.cardTop
-                width: tailstockLimit.width
-                height: tailstockLimit.height
-                radius: Theme.radius
-                color: Theme.surfaceSunken
-                border.color: Theme.outline
-
-                ColumnLayout {
-                    anchors.fill: parent
-                    anchors.margins: tailstockLimit.contentMargin
-                    spacing: 0
-
-                    Text {
-                        Layout.fillWidth: true
-                        Layout.preferredHeight: tailstockLimit.buttonHeight
-                        text: "Chuck Limit"
-                        font.pixelSize: Theme.fontBody
-                        font.bold: true
-                        horizontalAlignment: Text.AlignHCenter
-                        verticalAlignment: Text.AlignVCenter
-                    }
-
-                    Rectangle {
-                        Layout.fillWidth: true
-                        Layout.topMargin: tailstockLimit.sectionSpacing
-                        Layout.bottomMargin: tailstockLimit.sectionSpacing
-                        height: Theme.hairline
-                        color: Theme.outline
-                    }
-
-                    NumpadField {
-                        Layout.fillWidth: true
-                        value: root.viewModel.chuckValue
-                        settingName: "smart_numpad.chuck-limit"
-                        description: "Chuck limit"
-                        hAlign: Text.AlignRight
-                        formatter: root.formatLimitValue
-                        parser: function(s) { return String(s) }
-                        onOpenRequested: function(field) { root.openNumPadRequested(field) }
-                        onValueCommitted: function(value) {
-                            var formattedValue = root.formatLimitValue(value)
-                            value = formattedValue
-                            root.viewModel.commitLimit("chuck", formattedValue)
-                        }
-                    }
-                }
+                viewModel: WorkholdingViewModel
+                reached: root.viewModel.chuckReached
+                buttonHeight: tailstockLimit.buttonHeight
+                contentMargin: tailstockLimit.contentMargin
+                sectionSpacing: tailstockLimit.sectionSpacing
             }
 
             // Tailstock Limit (right, under its arrow)
@@ -211,17 +163,16 @@ Rectangle {
                 anchors.right: parent.right
                 anchors.rightMargin: 16
                 y: machineRow.cardTop
-                title: "Tailstock Limit"
+                limitName: "Tailstock"
                 value: root.viewModel.tailstockValue
                 settingName: "smart_numpad.tailstock-limit"
                 description: "Tailstock limit"
                 status: root.viewModel.tailstockStatus
-                toggleText: root.viewModel.tailstockToggleText
                 toggleEnabled: root.viewModel.tailstockToggleEnabled
-                onTeachClicked: root.viewModel.teachLimit("tailstock")
-                onToggleClicked: root.viewModel.toggleLimit("tailstock")
+                onTeachClicked: root.viewModel.teachLimit(LimitKind.TAILSTOCK)
+                onToggleClicked: root.viewModel.toggleLimit(LimitKind.TAILSTOCK)
                 onOpenNumPadRequested: function(field) { root.openNumPadRequested(field) }
-                onCommitted: function(value) { root.viewModel.commitLimit("tailstock", value) }
+                onCommitted: function(value) { root.viewModel.commitLimit(LimitKind.TAILSTOCK, value) }
             }
         }
 
@@ -330,18 +281,17 @@ Rectangle {
                 anchors.horizontalCenter: parent.horizontalCenter
                 anchors.top: parent.top
                 anchors.topMargin: parent.xEdgeMargin
-                title: "Limit X-"
+                limitName: "X-"
                 value: root.viewModel.xMinusValue
                 settingName: "smart_numpad.x-minus-limit"
                 description: "Tool limit on X-"
                 status: root.viewModel.xMinusStatus
                 available: root.viewModel.xToolSet
-                toggleText: root.viewModel.xMinusToggleText
                 toggleEnabled: root.viewModel.xMinusToggleEnabled
-                onTeachClicked: root.viewModel.teachLimit("xMinus")
-                onToggleClicked: root.viewModel.toggleLimit("xMinus")
+                onTeachClicked: root.viewModel.teachLimit(LimitKind.X_MINUS)
+                onToggleClicked: root.viewModel.toggleLimit(LimitKind.X_MINUS)
                 onOpenNumPadRequested: function(field) { root.openNumPadRequested(field) }
-                onCommitted: function(value) { root.viewModel.commitLimit("xMinus", value) }
+                onCommitted: function(value) { root.viewModel.commitLimit(LimitKind.X_MINUS, value) }
             }
 
             // Limit X+ (bottom edge, horizontally centered)
@@ -350,18 +300,17 @@ Rectangle {
                 anchors.horizontalCenter: parent.horizontalCenter
                 anchors.bottom: parent.bottom
                 anchors.bottomMargin: parent.xEdgeMargin
-                title: "Limit X+"
+                limitName: "X+"
                 value: root.viewModel.xPlusValue
                 settingName: "smart_numpad.x-plus-limit"
                 description: "Tool limit on X+"
                 status: root.viewModel.xPlusStatus
                 available: root.viewModel.xToolSet
-                toggleText: root.viewModel.xPlusToggleText
                 toggleEnabled: root.viewModel.xPlusToggleEnabled
-                onTeachClicked: root.viewModel.teachLimit("xPlus")
-                onToggleClicked: root.viewModel.toggleLimit("xPlus")
+                onTeachClicked: root.viewModel.teachLimit(LimitKind.X_PLUS)
+                onToggleClicked: root.viewModel.toggleLimit(LimitKind.X_PLUS)
                 onOpenNumPadRequested: function(field) { root.openNumPadRequested(field) }
-                onCommitted: function(value) { root.viewModel.commitLimit("xPlus", value) }
+                onCommitted: function(value) { root.viewModel.commitLimit(LimitKind.X_PLUS, value) }
             }
 
             // Limit Z- (zArrowLength left of "Tool Limits", vertically centered)
@@ -370,18 +319,17 @@ Rectangle {
                 anchors.right: crossCenter.left
                 anchors.rightMargin: parent.zArrowLength
                 anchors.verticalCenter: parent.verticalCenter
-                title: "Limit Z-"
+                limitName: "Z-"
                 value: root.viewModel.zMinusValue
                 settingName: "smart_numpad.z-minus-limit"
                 description: "Tool limit on Z-"
                 status: root.viewModel.zMinusStatus
                 available: root.viewModel.zToolSet
-                toggleText: root.viewModel.zMinusToggleText
                 toggleEnabled: root.viewModel.zMinusToggleEnabled
-                onTeachClicked: root.viewModel.teachLimit("zMinus")
-                onToggleClicked: root.viewModel.toggleLimit("zMinus")
+                onTeachClicked: root.viewModel.teachLimit(LimitKind.Z_MINUS)
+                onToggleClicked: root.viewModel.toggleLimit(LimitKind.Z_MINUS)
                 onOpenNumPadRequested: function(field) { root.openNumPadRequested(field) }
-                onCommitted: function(value) { root.viewModel.commitLimit("zMinus", value) }
+                onCommitted: function(value) { root.viewModel.commitLimit(LimitKind.Z_MINUS, value) }
             }
 
             // Limit Z+ (zArrowLength right of "Tool Limits", vertically centered)
@@ -390,18 +338,17 @@ Rectangle {
                 anchors.left: crossCenter.right
                 anchors.leftMargin: parent.zArrowLength
                 anchors.verticalCenter: parent.verticalCenter
-                title: "Limit Z+"
+                limitName: "Z+"
                 value: root.viewModel.zPlusValue
                 settingName: "smart_numpad.z-plus-limit"
                 description: "Tool limit on Z+"
                 status: root.viewModel.zPlusStatus
                 available: root.viewModel.zToolSet
-                toggleText: root.viewModel.zPlusToggleText
                 toggleEnabled: root.viewModel.zPlusToggleEnabled
-                onTeachClicked: root.viewModel.teachLimit("zPlus")
-                onToggleClicked: root.viewModel.toggleLimit("zPlus")
+                onTeachClicked: root.viewModel.teachLimit(LimitKind.Z_PLUS)
+                onToggleClicked: root.viewModel.toggleLimit(LimitKind.Z_PLUS)
                 onOpenNumPadRequested: function(field) { root.openNumPadRequested(field) }
-                onCommitted: function(value) { root.viewModel.commitLimit("zPlus", value) }
+                onCommitted: function(value) { root.viewModel.commitLimit(LimitKind.Z_PLUS, value) }
             }
         }
     }

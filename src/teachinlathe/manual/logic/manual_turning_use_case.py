@@ -224,6 +224,12 @@ class ManualTurningUseCase(QObject):
         return bool(settings_repository().get(CHIPBREAK_AVAILABLE))
 
     @property
+    def chipbreak_offered(self) -> bool:
+        """Whether ChipBreak can be turned on now: Machine Settings offers it,
+        and the feed is along an axis - there is none on an angled feed."""
+        return self.chipbreak_available and not self._angle_feed
+
+    @property
     def handwheels(self) -> Handwheels:
         if not self._handwheels_allowed:
             return Handwheels(False, False, False)
@@ -251,15 +257,19 @@ class ManualTurningUseCase(QObject):
         if enabled == self._angle_feed:
             return
         self._angle_feed = enabled
+        # no chip breaking on an angled feed: off with it, feeding or not
+        if enabled and self._chipbreak:
+            self._write_chipbreak(False)
         self._set_pin(TeachInLatheComponent.PinIsAngleFeed, enabled)
         self.angleFeedChanged.emit(enabled)
 
     def set_chipbreak(self, enabled) -> None:
-        """Chip breaking by hand on or off - not while the joystick feeds."""
+        """Chip breaking by hand on or off - not while the joystick feeds, and
+        on only where it is offered (chipbreak_offered)."""
         enabled = bool(enabled)
         if enabled == self._chipbreak or self.feeding:
             return
-        if enabled and not self.chipbreak_available:
+        if enabled and not self.chipbreak_offered:
             return
         self._write_chipbreak(enabled)
 
