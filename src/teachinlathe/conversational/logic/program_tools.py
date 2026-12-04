@@ -20,6 +20,7 @@ from typing import List, Optional
 from teachinlathe.conversational.model.data_types import (
     PredefinedPosition, Program, ProgramTool, TurnableOperation,
 )
+from teachinlathe.tooling.model import insert_catalog
 
 
 class ToolStatus(str, Enum):
@@ -71,6 +72,10 @@ def _geometry(snapshot: dict) -> dict:
     cutting tool's id and comment."""
     cutting = {k: v for k, v in (snapshot.get("cutting_tool") or {}).items()
                if k not in ("cutting_tool_id", "comment")}
+    # an insert stored as its family ("ccmt", before) is the same as by its shape ("c")
+    insert = cutting.get("insert")
+    if isinstance(insert, dict) and "geometry" in insert:
+        cutting["insert"] = dict(insert, geometry=insert_catalog.geometry_code(insert["geometry"]))
     return {"holder": snapshot.get("holder") or {}, "cutting_tool": cutting}
 
 

@@ -113,9 +113,9 @@ Item {
                     }
 
                     FormRow {
-                        label: "Type"
+                        label: "ISO Shape"
                         Choice {
-                            model: root.editor ? root.editor.families : []
+                            model: root.editor ? root.editor.shapeLabels : []
                             selectedIndex: root.editor ? root.editor.familyIndex : -1
                             onPicked: function(index) { root.editor.setFamily(index) }
                         }

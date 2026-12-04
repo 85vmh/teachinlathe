@@ -23,25 +23,89 @@ def families() -> List[str]:
     return list(FAMILIES)
 
 
+#: The insert a new tool starts with, and what a stored code the catalogue
+#: does not know stands for: a C(80°) 06xx04.
+DEFAULT_INSERT = InsertSpec("c", "06", "04")
+
+#: What a title prints in the thickness code's place: the shape letter alone
+#: does not say it (a C is a CCMT 06 02 or a CNMG 06 04).
+UNKNOWN_THICKNESS = "xx"
+
+
+def shape_of(family: str) -> str:
+    """The ISO shape letter of a catalogue family: "C" for CCMT."""
+    return FAMILIES[family]["shape"]
+
+
+def _family_named(geometry: str) -> Optional[str]:
+    """The family a stored code names: "c" or "ccmt" is CCMT; None for one
+    the catalogue does not know."""
+    geometry = geometry.upper()
+    if geometry in FAMILIES:
+        return geometry
+    return next((family for family in FAMILIES if shape_of(family) == geometry), None)
+
+
 def family_of(spec: InsertSpec) -> str:
-    """The catalogue family a spec names, or the first one if it names none
-    the catalogue knows."""
-    family = spec.geometry.upper()
-    return family if family in FAMILIES else families()[0]
+    """The catalogue family a spec names - by its shape letter, "c", as a
+    tool is stored now, or by its whole family, "ccmt", as the tools stored
+    before were - or DEFAULT_INSERT's if it names none the catalogue knows."""
+    return _family_named(spec.geometry) or _family_named(DEFAULT_INSERT.geometry)
+
+
+def _shape_angle(family: str) -> Optional[int]:
+    """The corner angle a shape is named by - 80 for C, the drawn outline's
+    rounded (the trigon's comes out a hair under) - None for the round one."""
+    angle = Insert(family, 0, 0.0).corner_angle
+    return None if angle is None else round(angle)
+
+
+def shape_label(family: str) -> str:
+    """A shape as the editor offers it: "C (80°)", "R (round)"."""
+    angle = _shape_angle(family)
+    return f"{shape_of(family)} ({'round' if angle is None else f'{angle}°'})"
+
+
+def shape_labels() -> List[str]:
+    return [shape_label(family) for family in FAMILIES]
+
+
+def shape_title(family: str) -> str:
+    """A shape as a tool's title has it: "C(80°)", "R"."""
+    angle = _shape_angle(family)
+    return shape_of(family) if angle is None else f"{shape_of(family)}({angle}°)"
+
+
+def geometry_code(geometry: str) -> str:
+    """An insert's code as it is stored now, its shape letter: "c" for "ccmt"
+    (as tools were stored before) and "c" alike; any other code (a threading
+    insert's) as it is."""
+    upper = (geometry or "").upper()
+    if upper in FAMILIES:
+        return shape_of(upper).lower()
+    return geometry
 
 
 def size_codes(family: str) -> List[str]:
     return list(FAMILIES[family]["codes"])
 
 
+def nearest_size_index(family: str, ic: float) -> int:
+    """The size of ``family`` nearest an inscribed circle of ``ic`` mm."""
+    sizes = FAMILIES[family]["ic"]
+    return min(range(len(sizes)), key=lambda index: abs(sizes[index] - ic))
+
+
 def size_index_of(spec: InsertSpec) -> int:
-    codes = size_codes(family_of(spec))
-    return codes.index(spec.size) if spec.size in codes else 0
-
-
-def thickness_code(spec: InsertSpec) -> str:
-    """The ISO thickness code of the spec's size, e.g. "02" for CCMT 06."""
-    return FAMILIES[family_of(spec)]["thickness"][size_index_of(spec)]
+    """The spec's size in its family's list; for a code the family does not
+    have, the size nearest DEFAULT_INSERT's."""
+    family = family_of(spec)
+    codes = size_codes(family)
+    if spec.size in codes:
+        return codes.index(spec.size)
+    default_family = family_of(DEFAULT_INSERT)
+    default_ic = FAMILIES[default_family]["ic"][size_codes(default_family).index(DEFAULT_INSERT.size)]
+    return nearest_size_index(family, default_ic)
 
 
 #: What ISO prints in the corner-radius place of a round insert.
@@ -62,16 +126,17 @@ def nose_radius_codes() -> List[str]:
 
 
 def nose_radius_of(spec: InsertSpec) -> float:
+    """The spec's nose radius in mm; DEFAULT_INSERT's for a code that is no number."""
     try:
         return int(spec.radius) / 10.0
     except ValueError:
-        return NOSE_RADII[0]
+        return int(DEFAULT_INSERT.radius) / 10.0
 
 
 def make_spec(family: str, size_index: int, radius_mm: float) -> InsertSpec:
     codes = size_codes(family)
     size_index = max(0, min(size_index, len(codes) - 1))
-    return InsertSpec(geometry=family.lower(), size=codes[size_index],
+    return InsertSpec(geometry=shape_of(family).lower(), size=codes[size_index],
                       radius=nose_radius_code(radius_mm))
 
 

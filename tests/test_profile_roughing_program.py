@@ -103,10 +103,10 @@ def test_program_gcode_rests_with_the_second_tool(program, use_case, tmp_path):
 
     first, rest = section(ngc, 2), section(ngc, 3)
     assert "ERROR" not in ngc
-    assert "( Planned for CCMT" in first and "1 region left for another tool" in first
-    assert "( Planned for VBMT" in rest
-    assert "M6 T1 ( Turning CCMT" in first
-    assert "M6 T3 ( Turning VBMT" in rest
+    assert "( Planned for C[80°]" in first and "1 region left for another tool" in first
+    assert "( Planned for V[35°]" in rest
+    assert "M6 T1 ( Turning C[80°]" in first
+    assert "M6 T3 ( Turning V[35°]" in rest
     assert 0 < rest.count("G1 ") < first.count("G1 ")
 
 
@@ -120,7 +120,7 @@ def test_no_gcode_while_the_rest_tool_is_still_to_be_chosen(program, use_case, t
 
 
 def test_program_gcode_checks_tools_in_the_snapshot_it_is_given(program, tmp_path):
-    assert "( Planned for CCMT" in build(program, tmp_path)
+    assert "( Planned for C[80°]" in build(program, tmp_path)
     # T1 holds another tool now: not the one the roughing was planned with
     other = ToolSnapshot(holders=TOOLS.holders, tools={1: VBMT_NEUTRAL, 3: VBMT_NEUTRAL})
     with pytest.raises(ToolsNotReady):

@@ -13,7 +13,7 @@ from typing import Optional
 from PyQt6.QtCore import QObject, pyqtProperty, pyqtSignal
 from PyQt6.QtGui import QColor
 
-from teachinlathe.tooling.model import insert_catalog, tool_angles
+from teachinlathe.tooling.model import insert_catalog, tool_angles, tool_titles
 from teachinlathe.tooling.model.data_types import SpindleDirection, TurningTool
 from teachinlathe.ui.tabs.programs.backplot.actors import palette
 from teachinlathe.ui.tabs.tool_library.card_kind import CardKind
@@ -50,36 +50,10 @@ class TurningToolView(QObject):
     def cuttingToolId(self):
         return self._tool.cutting_tool_id
 
-    # The ISO designation in its parts - "CCMT 06", "02", "04" - so they can
-    # be coloured apart; together they read "CCMT 060204".
-    @pyqtProperty(str, notify=changed)
-    def familySizeCode(self):
-        return f"{self._family} {self._tool.insert.size}"
-
-    @pyqtProperty(str, notify=changed)
-    def familyCode(self):
-        """"CCMT" of "CCMT 06"."""
-        return self._family
-
-    @pyqtProperty(str, notify=changed)
-    def sizeCode(self):
-        """"06" of "CCMT 06"."""
-        return self._tool.insert.size
-
-    @pyqtProperty(str, notify=changed)
-    def thicknessCode(self):
-        return insert_catalog.thickness_code(self._tool.insert)
-
-    @pyqtProperty(str, notify=changed)
-    def radiusCode(self):
-        if self._insert.is_round:
-            return insert_catalog.ROUND_CORNER_CODE
-        return self._tool.insert.radius
-
     @pyqtProperty(str, notify=changed)
     def isoCode(self):
-        """As ISO prints it: "CCMT 060204"."""
-        return f"{self.familySizeCode}{self.thicknessCode}{self.radiusCode}"
+        """Its insert as its card heads it: "C(80°) 06xx04" (tool_titles)."""
+        return tool_titles.card_title(self._tool)
 
     # The drawing's inputs - TurningInsertBase's own properties.
     @pyqtProperty(str, notify=changed)

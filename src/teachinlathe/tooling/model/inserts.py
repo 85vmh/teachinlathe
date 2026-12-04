@@ -22,54 +22,47 @@ import math
 
 #: Families, as the QML files declare them: the ISO shape letter, whether the
 #: insert is positive (T, single-sided) or negative (G, double-sided), the
-#: inscribed-circle diameters offered, the size code printed for each, and
-#: the ISO thickness code that size is commonly made in (the "02" of
-#: CCMT 06 02 04). The QML files have no thickness; only the tool library
-#: prints it.
+#: inscribed-circle diameters offered and the size code printed for each.
 #:
 #: Ordered as the QML ``Size`` enums are, so an index means the same thing on
 #: both sides.
 FAMILIES = {
     "CCMT": {"shape": "C", "type": "T",
-             "ic": (6.35, 9.525, 12.7, 15.875),
-             "codes": ("06", "09", "12", "16"),
-             "thickness": ("02", "T3", "04", "06")},
+             "ic": (3.97, 4.76, 6.35, 9.525, 12.7, 15.875),
+             "codes": ("03", "04", "06", "09", "12", "16")},
     "DCMT": {"shape": "D", "type": "T",
              "ic": (6.35, 9.525, 12.7),
-             "codes": ("07", "11", "15"),
-             "thickness": ("02", "T3", "04")},
+             "codes": ("07", "11", "15")},
     "VBMT": {"shape": "V", "type": "T",
-             "ic": (6.35, 9.525, 12.7),
-             "codes": ("11", "16", "22"),
-             "thickness": ("03", "04", "04")},
+             "ic": (4.76, 6.35, 9.525, 12.7),
+             "codes": ("08", "11", "16", "22")},
     "TCMT": {"shape": "T", "type": "T",
-             "ic": (5.56, 6.35, 9.525, 12.7),
-             "codes": ("09", "11", "16", "22"),
-             "thickness": ("02", "02", "T3", "04")},
+             "ic": (3.97, 5.56, 6.35, 9.525, 12.7),
+             "codes": ("06", "09", "11", "16", "22")},
     "WNMG": {"shape": "W", "type": "G",
              "ic": (9.525, 12.7, 15.875),
-             "codes": ("06", "08", "10"),
-             "thickness": ("04", "04", "06")},
+             "codes": ("06", "08", "10")},
     "SNMG": {"shape": "S", "type": "G",
-             "ic": (9.525, 12.7, 15.875),
-             "codes": ("09", "12", "15"),
-             "thickness": ("03", "04", "06")},
+             "ic": (6.35, 9.525, 12.7, 15.875),
+             "codes": ("06", "09", "12", "15")},
     "RCMT": {"shape": "R", "type": "T",
              "ic": (5, 6, 8, 10, 12, 16),
-             "codes": ("05", "06", "08", "10", "12", "16"),
-             "thickness": ("02", "02", "03", "T3", "04", "06")},
+             "codes": ("05", "06", "08", "10", "12", "16")},
 }
 
 #: Nose radii offered, the same list for every family.
-NOSE_RADII = (0.2, 0.4, 0.8, 1.2, 1.6)
+NOSE_RADII = (0.1, 0.2, 0.4, 0.8, 1.2, 1.6)
 
 #: Included angle of the rhombic shapes, at the cutting corners.
 RHOMBIC_ANGLE = {"C": 80.0, "D": 55.0, "V": 35.0}
 
 #: Hole and countersink diameters, by inscribed circle and insert type. As in
 #: the QML: entries marked there as measured from a DXF are the T rows for
-#: 6.35, 9.525 and 12.7. The 5, 5.56 and 6 rows are catalogue estimates.
+#: 6.35, 9.525 and 12.7. The 5, 5.56 and 6 rows are catalogue estimates;
+#: the 3.97 and 4.76 ones, the 6.35 row scaled to their size.
 HOLES = {
+    3.97:   {"T": (1.78, 2.79), "G": (1.75, 2.56)},
+    4.76:   {"T": (2.14, 3.34), "G": (2.10, 3.07)},
     5.56:   {"T": (2.50, 3.60), "G": (2.50, 3.60)},
     6.35:   {"T": (2.85, 4.46), "G": (2.80, 4.10)},
     9.525:  {"T": (4.40, 6.33), "G": (3.81, 5.50)},

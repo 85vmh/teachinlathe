@@ -91,16 +91,21 @@ def test_corner_angles_come_from_the_drawn_outline():
 
 def test_spec_round_trips_through_the_catalogue():
     spec = insert_catalog.make_spec("DCMT", 1, 0.8)
-    assert spec == InsertSpec("dcmt", "11", "08")
+    assert spec == InsertSpec("d", "11", "08")      # stored by its shape letter
     assert insert_catalog.family_of(spec) == "DCMT"
+    # as tools were stored before: by the whole family
+    assert insert_catalog.family_of(InsertSpec("dcmt", "11", "08")) == "DCMT"
     assert insert_catalog.size_index_of(spec) == 1
     assert insert_catalog.nose_radius_of(spec) == 0.8
 
 
 def test_spec_lookup_ignores_case_and_falls_back():
     assert insert_catalog.family_of(InsertSpec("CcMt", "09", "04")) == "CCMT"
-    assert insert_catalog.size_index_of(InsertSpec("ccmt", "99", "04")) == 0
-    assert insert_catalog.family_of(InsertSpec("xyz", "", "")) == insert_catalog.families()[0]
+    # what the catalogue does not know stands for C 06 04 (DEFAULT_INSERT)
+    assert insert_catalog.family_of(InsertSpec("xyz", "", "")) == "CCMT"
+    assert insert_catalog.size_codes("CCMT")[insert_catalog.size_index_of(InsertSpec("ccmt", "99", "04"))] == "06"
+    assert insert_catalog.size_codes("DCMT")[insert_catalog.size_index_of(InsertSpec("d", "99", "04"))] == "07"
+    assert insert_catalog.nose_radius_of(InsertSpec("c", "06", "zz")) == 0.4
 
 
 # ── Editor ──────────────────────────────────────────────────────────────────
@@ -141,11 +146,14 @@ def test_changing_the_family_starts_from_its_usual_front_and_recomputes_back(qt_
     assert (editor.frontAngle, editor.backAngle) == (62.5, 62.5)
 
 
-def test_family_change_keeps_size_position_clamped(qt_app):
-    editor = _editor(insert=InsertSpec("ccmt", "16", "04"))      # 4th CCMT size
-    editor.setFamily(insert_catalog.families().index("VBMT"))      # has three
-    assert editor.sizeCodes == ["11", "16", "22"] and editor.sizeIndex == 2
-    assert editor.result().insert == InsertSpec("vbmt", "22", "04")
+def test_family_change_keeps_the_nearest_size(qt_app):
+    editor = _editor(insert=InsertSpec("ccmt", "16", "04"))      # IC 15.875
+    editor.setFamily(insert_catalog.families().index("VBMT"))      # up to 12.7
+    assert editor.sizeCodes == ["08", "11", "16", "22"] and editor.sizeIndex == 3
+    assert editor.result().insert == InsertSpec("v", "22", "04")
+    editor.setSize(0)                                              # VBMT 08: IC 4.76
+    editor.setFamily(insert_catalog.families().index("CCMT"))
+    assert editor.result().insert == InsertSpec("c", "04", "04")
 
 
 def test_round_insert_leaves_angles_independent(qt_app):

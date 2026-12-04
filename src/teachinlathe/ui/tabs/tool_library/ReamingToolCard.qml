@@ -94,6 +94,12 @@ Rectangle {
                 font.bold: true
             }
 
+            TitleDivider {
+                id: divider
+                anchors.top: title.bottom
+                width: parent.width
+            }
+
             // ── The spindle direction, in the bottom right corner ───────
             SpindleDirectionIcon {
                 anchors.right: parent.right

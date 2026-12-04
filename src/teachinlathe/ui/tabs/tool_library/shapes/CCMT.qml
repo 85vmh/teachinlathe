@@ -19,7 +19,7 @@ Item {
     id: root
 
     // mărimile disponibile (cifra din codul ISO)
-    enum Size { S06, S09, S12, S16 }
+    enum Size { S03, S04, S06, S09, S12, S16 }
 
     // ---- parametri --------------------------------------------------------
     property int  size: CCMT.Size.S09
@@ -39,9 +39,9 @@ Item {
     readonly property string family: "CCMT"
     readonly property string shape: "C"
     readonly property string insertType: "T"
-    readonly property var icValues: [6.35, 9.525, 12.7, 15.875]          // mm, în ordinea enum-ului
-    readonly property var sizeCodes: ["06", "09", "12", "16"]
-    readonly property var noseRadii: [0.2, 0.4, 0.8, 1.2, 1.6]
+    readonly property var icValues: [3.97, 4.76, 6.35, 9.525, 12.7, 15.875]          // mm, în ordinea enum-ului
+    readonly property var sizeCodes: ["03", "04", "06", "09", "12", "16"]
+    readonly property var noseRadii: [0.1, 0.2, 0.4, 0.8, 1.2, 1.6]
 
     readonly property real ic: icValues[Math.max(0, Math.min(size, icValues.length - 1))]
     readonly property string sizeCode: sizeCodes[Math.max(0, Math.min(size, sizeCodes.length - 1))]

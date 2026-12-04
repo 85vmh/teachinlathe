@@ -48,8 +48,11 @@ Item {
     readonly property real d2r: Math.PI / 180
 
     // gaură + teșitură [mm], pe cerc înscris și tip. m:true = măsurat din DXF.
-    // 5, 5.56 și 6 sunt estimări din cataloage.
+    // 5, 5.56 și 6 sunt estimări din cataloage; 3.97 și 4.76, rândul 6.35
+    // scalat la mărimea lor.
     readonly property var holeTable: ({
+        "3.97":  { "T": { "d": 1.78, "cs": 2.79 },             "G": { "d": 1.75, "cs": 2.56 } },
+        "4.76":  { "T": { "d": 2.14, "cs": 3.34 },             "G": { "d": 2.10, "cs": 3.07 } },
         "5.56":  { "T": { "d": 2.50, "cs": 3.60 },             "G": { "d": 2.50, "cs": 3.60 } },
         "6.35":  { "T": { "d": 2.85, "cs": 4.46, "m": true  }, "G": { "d": 2.80, "cs": 4.10 } },
         "9.525": { "T": { "d": 4.40, "cs": 6.33, "m": true  }, "G": { "d": 3.81, "cs": 5.50 } },

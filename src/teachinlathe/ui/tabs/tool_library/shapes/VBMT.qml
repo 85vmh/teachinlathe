@@ -19,7 +19,7 @@ Item {
     id: root
 
     // mărimile disponibile (cifra din codul ISO)
-    enum Size { S11, S16, S22 }
+    enum Size { S08, S11, S16, S22 }
 
     // ---- parametri --------------------------------------------------------
     property int  size: VBMT.Size.S16
@@ -39,9 +39,9 @@ Item {
     readonly property string family: "VBMT"
     readonly property string shape: "V"
     readonly property string insertType: "T"
-    readonly property var icValues: [6.35, 9.525, 12.7]          // mm, în ordinea enum-ului
-    readonly property var sizeCodes: ["11", "16", "22"]
-    readonly property var noseRadii: [0.2, 0.4, 0.8, 1.2, 1.6]
+    readonly property var icValues: [4.76, 6.35, 9.525, 12.7]          // mm, în ordinea enum-ului
+    readonly property var sizeCodes: ["08", "11", "16", "22"]
+    readonly property var noseRadii: [0.1, 0.2, 0.4, 0.8, 1.2, 1.6]
 
     readonly property real ic: icValues[Math.max(0, Math.min(size, icValues.length - 1))]
     readonly property string sizeCode: sizeCodes[Math.max(0, Math.min(size, sizeCodes.length - 1))]

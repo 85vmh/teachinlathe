@@ -6,17 +6,16 @@ import "ToolTitles.js" as ToolTitles
 // One turning tool, as a card:
 //
 //       ┌──────────┐
-//       │ [insert] │  CCMT 060204
-//   #1  │          │  Tip:     80°      Radius:  0.4 mm
-//       │          │  Front:   95°
+//       │ [insert] │  C(80°) 06xx04
+//   #1  │          │  Front:   95°      Radius:  0.4 mm
 //       │          │  Back:     5°
 //       └──────────┘
 //
 // The drawing is as tall as the card, less a thin padding; the designation
 // is as far from the card's top as the drawing is. The ISO designation is
-// coloured by part: family blue, size in the insert's own colour, the
-// thickness plain, the nose radius green. The tip angle shares the family's
-// blue and the tip radius the nose radius's green.
+// coloured by part: shape blue, size in the insert's own colour, the
+// thickness plain, the nose radius green, as the tip radius is. The tip
+// angle is not repeated: the shape in the title says it, C(80°).
 Rectangle {
     id: root
 
@@ -36,15 +35,14 @@ Rectangle {
     //: Experiment: the figures grid's four columns all one width.
     property bool equalColumns: true
 
-    readonly property color familyColor: Theme.accentStrong
     readonly property color radiusColor: Theme.success
 
     function deg(v) { return Number(Number(v).toFixed(2)) + "°" }
     function mm(v) { return Number(Number(v).toFixed(3)) + " mm" }
 
     implicitHeight: Math.max(thumbnailSize + 2 * padding,
-                             2 * titleTop + title.implicitHeight + Theme.spacingSmall
-                             + figures.implicitHeight)
+                             2 * titleTop + title.implicitHeight + divider.anchors.topMargin
+                             + divider.height + Theme.spacingSmall + figures.implicitHeight)
 
     radius: Theme.radius
     color: area.pressed ? Theme.hover : Theme.surface
@@ -89,7 +87,7 @@ Rectangle {
             padding: 10
         }
 
-        // ── The designation at the top, its figures at the bottom ───────
+        // ── The designation at the top, its figures right under it ──────
         Item {
             width: parent.width - toolId.width - thumbnail.width - 2 * parent.spacing
             height: parent.height
@@ -108,6 +106,12 @@ Rectangle {
                 font.bold: true
             }
 
+            TitleDivider {
+                id: divider
+                anchors.top: title.bottom
+                width: parent.width
+            }
+
             // ── The spindle direction, in the bottom right corner ───────
             SpindleDirectionIcon {
                 anchors.right: parent.right
@@ -119,8 +123,7 @@ Rectangle {
             // two, a rule between them; labels left-aligned, values right-aligned. The
             // last column takes what width is left, so the grid spans the card.
             //
-            //   Tip:     80°  │  Radius:  0.4 mm
-            //   Front:   95°  │
+            //   Front:   95°  │  Radius:  0.4 mm      (a round insert: Ø its diameter)
             //   Back:     5°  │
             Rectangle {
                 anchors.fill: figures
@@ -132,9 +135,9 @@ Rectangle {
 
             GridLayout {
                 id: figures
-                // titleTop above the card's bottom.
-                anchors.bottom: parent.bottom
-                anchors.bottomMargin: root.titleTop - root.padding
+                // right under the title
+                anchors.top: divider.bottom
+                anchors.topMargin: Theme.spacingSmall
                 width: parent.width
                 columns: 4
                 rowSpacing: 8
@@ -160,18 +163,13 @@ Rectangle {
                     }
                 }
 
-                // A round insert has a diameter where the others have a
-                // corner.
-                Figure {
-                    color: root.familyColor
-                    text: !root.view ? "" : root.view.isRound ? "Round insert" : "Tip:"
-                }
+                Figure { text: "Front:" }
                 Figure {
                     Layout.alignment: Qt.AlignRight
                     horizontalAlignment: Text.AlignRight
-                    color: root.familyColor
-                    text: !root.view || root.view.isRound ? "" : root.deg(root.view.cornerAngle)
+                    text: root.view ? root.deg(root.view.frontAngle) : ""
                 }
+                // a round insert has a diameter where the others have a nose radius
                 Figure {
                     id: radiusLabel
                     color: root.radiusColor
@@ -185,15 +183,6 @@ Rectangle {
                     text: !root.view ? ""
                           : root.mm(root.view.isRound ? root.view.ic : root.view.noseRadiusMm)
                 }
-
-                Figure { text: "Front:" }
-                Figure {
-                    Layout.alignment: Qt.AlignRight
-                    horizontalAlignment: Text.AlignRight
-                    text: root.view ? root.deg(root.view.frontAngle) : ""
-                }
-                Figure {}
-                Figure {}
 
                 Figure { text: "Back:" }
                 Figure {

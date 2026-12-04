@@ -6,9 +6,9 @@ insert's family, its size, its corner radius, the tool's body - which a
 screen colours it by. Its texts put together are the title as plain text.
 
 Two titles: the card's, what the tool's card heads it with (card_title_parts:
-"CCMT 060204", "16ER 1.5", "3 mm", "Ø6.8 mm", "M10x1.5"), and the list's, what
+"C(80°) 06xx04", "16ER 1.5", "3 mm", "Ø6.8 mm", "M10x1.5"), and the list's, what
 a list of tools heads its row with, saying what the tool is as well as its
-size (list_title_parts: "Turning CCMT 060204", "3mm Grooving/Parting Blade",
+size (list_title_parts: "Turning C(80°) 06xx04", "3mm Grooving/Parting Blade",
 "ER16 OD Threading", "RH Tap M10x1.5mm", "118° RH Drill Ø6.8mm",
 "6.8mm Reamer").
 """
@@ -25,7 +25,7 @@ from teachinlathe.tooling.model.data_types import (
 #: What a part of a title is, for a screen to colour it by; NONE is the
 #: words in between.
 NONE = ""
-FAMILY = "family"          # an insert's family: CCMT
+FAMILY = "family"          # an insert's shape: C(80°)
 INSERT = "insert"          # an insert's size, in the insert's colour: 06, 16
 THICKNESS = "thickness"    # an insert's thickness code: 02
 RADIUS = "radius"          # an insert's corner radius code: 04
@@ -68,12 +68,13 @@ def _designation(tool: TappingTool) -> str:
 
 
 def _insert_parts(tool: TurningTool) -> List[TitlePart]:
-    """The ISO designation in its parts - "CCMT", "06", "02", "04"."""
+    """The insert's designation in its parts - "C(80°)", "06", "xx", "04": its
+    shape, not its whole family, so the thickness is not known."""
     radius = (insert_catalog.ROUND_CORNER_CODE if insert_catalog.insert_for(tool.insert).is_round
               else tool.insert.radius)
-    return [TitlePart(insert_catalog.family_of(tool.insert), FAMILY), TitlePart(" "),
-            TitlePart(tool.insert.size, INSERT),
-            TitlePart(insert_catalog.thickness_code(tool.insert), THICKNESS),
+    return [TitlePart(insert_catalog.shape_title(insert_catalog.family_of(tool.insert)), FAMILY),
+            TitlePart(" "), TitlePart(tool.insert.size, INSERT),
+            TitlePart(insert_catalog.UNKNOWN_THICKNESS, THICKNESS),
             TitlePart(radius, RADIUS)]
 
 
@@ -129,6 +130,11 @@ def list_title_parts(tool: Optional[CuttingTool]) -> List[TitlePart]:
 
 def text_of(parts: List[TitlePart]) -> str:
     return "".join(part.text for part in parts)
+
+
+def card_title(tool: Optional[CuttingTool]) -> str:
+    """``tool``'s card title as plain text - "C(80°) 06xx04"; "" for no tool."""
+    return text_of(card_title_parts(tool))
 
 
 def list_title(tool: Optional[CuttingTool]) -> str:

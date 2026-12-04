@@ -53,9 +53,9 @@ def _default_front_angle(family: str, corner: Optional[float], orientation: int)
 def new_turning_tool(cutting_tool_id: int,
                      tool_class: Type[TurningTool] = TurningTool) -> TurningTool:
     """A new tool of `tool_class` - TurningTool or BoringTool - with the
-    catalogue's first insert and the default clearance."""
-    family = insert_catalog.families()[0]
-    spec = insert_catalog.make_spec(family, 0, insert_catalog.nose_radii()[1])
+    catalogue's DEFAULT_INSERT and the default clearance."""
+    spec = copy.copy(insert_catalog.DEFAULT_INSERT)
+    family = insert_catalog.family_of(spec)
     corner = insert_catalog.corner_angle(spec)
     front = _default_front_angle(family, corner, 2)
     back = tool_angles.complementary_angle(front, corner, 2)
@@ -108,8 +108,9 @@ class TurningToolEditorViewModel(TurningToolView):
         self.changed.emit()
 
     @pyqtProperty("QStringList", constant=True)
-    def families(self):
-        return insert_catalog.families()
+    def shapeLabels(self):
+        """The ISO shapes offered, a family each, in the catalogue's order: "C (80°)"."""
+        return insert_catalog.shape_labels()
 
     @pyqtProperty(int, notify=edited)
     def familyIndex(self):
@@ -155,8 +156,9 @@ class TurningToolEditorViewModel(TurningToolView):
         family = insert_catalog.families()[index]
         if family == self._family:
             return
-        # The size list differs per family: keep the position in it, clamped.
-        self._tool.insert = insert_catalog.make_spec(family, self.sizeIndex, self.noseRadiusMm)
+        # The size lists differ per family: the size as near this one as it has.
+        size_index = insert_catalog.nearest_size_index(family, self.ic)
+        self._tool.insert = insert_catalog.make_spec(family, size_index, self.noseRadiusMm)
         # Each family starts from its own usual front angle.
         self._tool.front_angle = self._default_front()
         self._recouple()

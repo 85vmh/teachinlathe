@@ -45,7 +45,7 @@ from teachinlathe.diagnostics.model.operations import (
     TOOL_CLICK, TOOL_CLICK_TO_M61, TOOL_IN_SPINDLE, TOOL_M61_SENT, TOOL_M61_TO_IN_SPINDLE)
 from teachinlathe.diagnostics.model.spans import PROFILER
 
-from teachinlathe.tooling.model import insert_catalog
+from teachinlathe.tooling.model import insert_catalog, tool_titles
 from teachinlathe.tooling.model.data_types import (
     BladeTool, CuttingTool, CuttingToolType, DrillingTool, ReamingTool,
     TappingTool, ThreadingTool, ToolHolder, TurningTool, ZOffsetPlace,
@@ -441,9 +441,7 @@ def designation(tool: CuttingTool) -> str:
     if isinstance(tool, ThreadingTool):
         return f"{tool.insert.size}{tool.insert.geometry.upper()} {tool.pitch:g}"
     if isinstance(tool, TurningTool):
-        spec = tool.insert
-        return (f"{insert_catalog.family_of(spec)} {spec.size}"
-                f"{insert_catalog.thickness_code(spec)}{spec.radius}")
+        return tool_titles.card_title(tool)     # "C(80°) 06xx04"
     if isinstance(tool, BladeTool):
         return f"Blade {tool.blade_width:g} mm"
     if isinstance(tool, DrillingTool):

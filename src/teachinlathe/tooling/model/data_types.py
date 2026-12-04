@@ -238,7 +238,8 @@ class TurningTool(CuttingTool):
     back_angle: float = 0.0
 
     def details(self) -> str:
-        return f"{self.insert.summary()} · Q{self.orientation}"
+        from teachinlathe.tooling.model.tool_titles import card_title
+        return f"{card_title(self)} · Q{self.orientation}"
 
 
 @dataclass(kw_only=True)

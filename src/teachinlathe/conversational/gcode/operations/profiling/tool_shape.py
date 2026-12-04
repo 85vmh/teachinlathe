@@ -91,7 +91,8 @@ def insert_tool_shape(tool, clearance_degrees: float = CLEARANCE_DEGREES) -> Opt
         length = math.hypot(dz, dr)
         reach += [(z + EDGE_REACH * dz / length, r + EDGE_REACH * dr / length) for z, r in outline]
     envelope = _swung(reach, centre, clearance_degrees)
-    return ToolShape(tuple(outline), tuple(envelope), radius, insert.iso_code, centre=centre)
+    from teachinlathe.tooling.model import tool_titles
+    return ToolShape(tuple(outline), tuple(envelope), radius, tool_titles.card_title(tool), centre=centre)
 
 def square_tool() -> ToolShape:
     """Stands in for a tool there is nothing known about: a square corner

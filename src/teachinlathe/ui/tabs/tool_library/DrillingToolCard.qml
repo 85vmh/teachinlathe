@@ -36,8 +36,8 @@ Rectangle {
     readonly property color angleColor: Theme.accentStrong
 
     implicitHeight: Math.max(thumbnailSize + 2 * padding,
-                             2 * titleTop + title.implicitHeight + Theme.spacingSmall
-                             + figures.implicitHeight)
+                             2 * titleTop + title.implicitHeight + divider.anchors.topMargin
+                             + divider.height + Theme.spacingSmall + figures.implicitHeight)
 
     radius: Theme.radius
     color: area.pressed ? Theme.hover : Theme.surface
@@ -101,6 +101,12 @@ Rectangle {
                 font.bold: true
             }
 
+            TitleDivider {
+                id: divider
+                anchors.top: title.bottom
+                width: parent.width
+            }
+
             // ── The spindle direction, in the bottom right corner ───────
             SpindleDirectionIcon {
                 anchors.right: parent.right
@@ -125,7 +131,7 @@ Rectangle {
                 id: figures
                 // Under the title, leaving the bottom right corner to the
                 // spindle direction.
-                anchors.top: title.bottom
+                anchors.top: divider.bottom
                 anchors.topMargin: Theme.spacingSmall
                 width: parent.width
                 columns: 2

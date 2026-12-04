@@ -29,6 +29,7 @@ ThreadingInsertThumbnail 1.0 ThreadingInsertThumbnail.qml
 ThreadingToolCard 1.0 ThreadingToolCard.qml
 ThreadingToolEditor 1.0 ThreadingToolEditor.qml
 ThreadingToolPreview 1.0 ThreadingToolPreview.qml
+TitleDivider 1.0 TitleDivider.qml
 ToolHolderCard 1.0 ToolHolderCard.qml
 ToolHoldersPane 1.0 ToolHoldersPane.qml
 ToolLibraryHome 1.0 ToolLibraryHome.qml

@@ -83,8 +83,9 @@ function listTitle(view, theme) {
     return view ? painted(view.titleParts.list, view, theme) : ""
 }
 
-// The first two figures a tool's card shows, coloured as there:
-// [{ label, value, color }]. An insert's tip and radius, a threading
+// The figures a tool holder's card shows, coloured as a tool's card has them:
+// [{ label, value, color }]. An insert's radius and its front and back
+// angles (its tip angle is in the title, C(80°)), a threading
 // insert's type and pitch, a blade's corner radii, a drill's tip and twist,
 // a tap's pitch and hand; none for a reamer.
 function figures(view, theme) {
@@ -96,11 +97,11 @@ function figures(view, theme) {
     var Card = App.CardKind
     switch (view.card) {
     case Card.Turning:
+        var angles = [{ label: "Front:", value: deg(view.frontAngle), color: theme.foreground },
+                      { label: "Back:", value: deg(view.backAngle), color: theme.foreground }]
         if (view.isRound)
-            return [{ label: "Round insert", value: "", color: theme.accentStrong },
-                    { label: "Ø", value: len(view.ic), color: theme.success }]
-        return [{ label: "Tip:", value: deg(view.cornerAngle), color: theme.accentStrong },
-                { label: "Radius:", value: len(view.noseRadiusMm), color: theme.success }]
+            return [{ label: "Ø", value: len(view.ic), color: theme.success }].concat(angles)
+        return [{ label: "Radius:", value: len(view.noseRadiusMm), color: theme.success }].concat(angles)
     case Card.Threading:
         return [{ label: "Type:", value: view.kind, color: theme.accentStrong },
                 { label: "Pitch:", value: len(view.pitch), color: theme.success }]

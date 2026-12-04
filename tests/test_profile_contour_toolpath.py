@@ -14,6 +14,7 @@ import pytest
 from shapely.geometry import LineString, MultiLineString, Point
 
 from teachinlathe.conversational.gcode.operations import profile_contour
+from teachinlathe.conversational.gcode.toolpath import comment
 from teachinlathe.conversational.gcode.operations.profile_contour import (
     generate_profile_contour_gcode,
     plan_profile_contour,
@@ -200,7 +201,7 @@ def test_gcode_makes_the_planned_moves(profile, stock):
                              for p in passes for m in p.plan.moves + p.plan.home
                              if (m.z0, m.r0) != (m.z1, m.r1)])
 
-    assert any(f"Planned for {plan.tool.label}" in line for line in lines)
+    assert any(comment(f"Planned for {plan.tool.label}").rstrip(" )") in line for line in lines)
     assert feeds
     for move in feeds + rapids:
         for t in (0.0, 0.5, 1.0):

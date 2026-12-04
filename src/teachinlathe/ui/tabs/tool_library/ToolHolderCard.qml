@@ -7,12 +7,12 @@ import "ToolTitles.js" as ToolTitles
 // the conversational tool picker (ToolPickerPopup) pick from them:
 //
 //   ┌─────────────────────────────────────────────────────────────────┐
-//   │     ┌─────────┐ Turning CCMT 060202 (comment)                   │
+//   │     ┌─────────┐ Turning C(80°) 06xx02 (comment)                 │
 //   │     │         │ ────────────────────────────────────────────────│
-//   │ T1  │thumbnail│ Tip:      80°                 │                 │
-//   │     │         │ Radius:   0.2 mm              │    Offsets      │
-//   │     │         │                               │ X:      123.123 │
-//   │     └─────────┘ (M3)                          │ Z:     Not set  │
+//   │ T1  │thumbnail│ Radius:   0.2 mm              │                 │
+//   │     │         │ Front:    95°                 │    Offsets      │
+//   │     │         │ Back:     5°                  │ X:      123.123 │
+//   │     └─────────┘                          (M3) │ Z:     Not set  │
 //   └─────────────────────────────────────────────────────────────────┘
 //
 // The name runs the card's width, over a divider; the figures and the
@@ -88,12 +88,12 @@ Rectangle {
         onLoaded: item.view = Qt.binding(function() { return root.toolView })
     }
 
-    // The spindle direction, M3 or M4: right of the thumbnail, under the
-    // name and figures, its bottom on the thumbnail's.
+    // The spindle direction, M3 or M4: in the bottom right corner of the
+    // figures, before the separator, its bottom on the thumbnail's.
     SpindleDirectionIcon {
         visible: root.hasTool && clockwise !== null && clockwise !== undefined
-        anchors.left: thumbnail.right
-        anchors.leftMargin: Theme.spacing
+        anchors.right: separator.left
+        anchors.rightMargin: Theme.spacing
         anchors.bottom: thumbnail.bottom
         clockwise: root.toolView && root.toolView.clockwise !== undefined
                    ? root.toolView.clockwise : null
@@ -124,15 +124,12 @@ Rectangle {
         font.pixelSize: Theme.fontLarge
     }
 
-    Rectangle {
+    TitleDivider {
         id: divider
         visible: root.hasTool
         anchors.left: title.left
         anchors.right: title.right
         anchors.top: title.bottom
-        anchors.topMargin: Theme.spacingSmall / 2
-        height: Theme.hairline
-        color: Theme.separator
     }
 
     Column {

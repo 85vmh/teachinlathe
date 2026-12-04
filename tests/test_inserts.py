@@ -45,12 +45,12 @@ def approx_points(actual, expected):
 # ── the family table ───────────────────────────────────────────────────────
 
 @pytest.mark.parametrize("family,shape,insert_type,ic,codes", [
-    ("CCMT", "C", "T", (6.35, 9.525, 12.7, 15.875), ("06", "09", "12", "16")),
+    ("CCMT", "C", "T", (3.97, 4.76, 6.35, 9.525, 12.7, 15.875), ("03", "04", "06", "09", "12", "16")),
     ("DCMT", "D", "T", (6.35, 9.525, 12.7), ("07", "11", "15")),
-    ("VBMT", "V", "T", (6.35, 9.525, 12.7), ("11", "16", "22")),
-    ("TCMT", "T", "T", (5.56, 6.35, 9.525, 12.7), ("09", "11", "16", "22")),
+    ("VBMT", "V", "T", (4.76, 6.35, 9.525, 12.7), ("08", "11", "16", "22")),
+    ("TCMT", "T", "T", (3.97, 5.56, 6.35, 9.525, 12.7), ("06", "09", "11", "16", "22")),
     ("WNMG", "W", "G", (9.525, 12.7, 15.875), ("06", "08", "10")),
-    ("SNMG", "S", "G", (9.525, 12.7, 15.875), ("09", "12", "15")),
+    ("SNMG", "S", "G", (6.35, 9.525, 12.7, 15.875), ("06", "09", "12", "15")),
     ("RCMT", "R", "T", (5, 6, 8, 10, 12, 16), ("05", "06", "08", "10", "12", "16")),
 ])
 def test_family_matches_qml(family, shape, insert_type, ic, codes):
@@ -71,12 +71,12 @@ def test_size_index_selects_ic_and_code():
 def test_size_index_is_clamped_like_the_qml():
     """The QML clamps with ``Math.max(0, Math.min(size, len - 1))``."""
     assert inserts.Insert("VBMT", size_index=99).size_code == "22"
-    assert inserts.Insert("VBMT", size_index=-5).size_code == "11"
+    assert inserts.Insert("VBMT", size_index=-5).size_code == "08"
 
 
 def test_iso_code():
     assert inserts.Insert("DCMT", 1, 0.4).iso_code == "DCMT 11 .. 04"
-    assert inserts.Insert("CCMT", 1, 1.2).iso_code == "CCMT 09 .. 12"
+    assert inserts.Insert("CCMT", 3, 1.2).iso_code == "CCMT 09 .. 12"
 
 
 # ── outlines ───────────────────────────────────────────────────────────────
@@ -204,7 +204,8 @@ def test_round_insert_nose_centre_is_the_middle():
 
 def test_hole_table():
     assert inserts.Insert("DCMT", 1).hole() == (4.40, 6.33)     # 9.525, type T
-    assert inserts.Insert("SNMG", 0).hole() == (3.81, 5.50)     # 9.525, type G
+    assert inserts.Insert("SNMG", 1).hole() == (3.81, 5.50)     # 9.525, type G
+    assert inserts.Insert("CCMT", 0).hole() == (1.78, 2.79)     # 3.97: 6.35's scaled
 
 
 def test_unknown_family_is_rejected():
