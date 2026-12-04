@@ -80,6 +80,9 @@ class ConversationalViewModel(QObject):
     dxfChanged = pyqtSignal()
     # A program's G-code was written, at this path: it is shown in Programs.
     gcodeGenerated = pyqtSignal(str)
+    #: The search's keyboard is to be opened (the title bar's search).
+    searchRequested = pyqtSignal()
+    searchTextChanged = pyqtSignal()
 
     def __init__(self, shell=None, parent=None, use_case: ConversationalUseCase = None):
         super().__init__(parent)
@@ -108,8 +111,10 @@ class ConversationalViewModel(QObject):
         # on may still hold it while it moves to the new one.
         self._retired_editor = None
         self.current_program = None
-        self.current_program_index = None
         self.current_op_index = -1
+        # what the program list is searched by, once given (Input on the
+        # keyboard); while it is being typed the list follows what is typed
+        self._search = ""
 
         self.model = ProgramListModel(self.use_case.load_programs())
         # the open program's operations, kept in step with it (_program_changed)
@@ -162,6 +167,11 @@ class ConversationalViewModel(QObject):
     @pyqtProperty(QObject, constant=True)
     def programsModel(self):
         return self.model
+
+    @pyqtProperty(str, notify=searchTextChanged)
+    def searchText(self):
+        """What the program list is searched by; empty, it shows them all."""
+        return self._search
 
     @pyqtProperty(QObject, constant=True)
     def numpadViewModel(self):
@@ -372,6 +382,15 @@ class ConversationalViewModel(QObject):
             title = "Conversational Programs"
             # "+", as the Tool Library's add buttons have it
             right_actions.append({"id": "create_new", "text": "Create New", "enabled": True, "leadingText": "+"})
+            # left of it: the search, or what is searched by as a chip, its X clearing it
+            if self._search:
+                right_actions.append({"id": "search", "chipText": self._search,
+                                      "chipIcon": image_url("search.svg"),
+                                      "clearIcon": image_url("close.svg"), "clearId": "clear_search",
+                                      "spacedFromPrevious": True})
+            else:
+                right_actions.append({"id": "search", "icon": image_url("search.svg"), "enabled": True,
+                                      "spacedFromPrevious": True})
 
         return {
             "title": title,
@@ -400,10 +419,34 @@ class ConversationalViewModel(QObject):
                 profile_editor.chooseProfileType()
         elif action_id == "create_new":
             self.addNewProgram()
+        elif action_id == "search":
+            self.searchRequested.emit()
+        elif action_id == "clear_search":
+            self.commitSearch("")
         elif action_id == "build_gcode":
             self.generateGcode()
 
     # ── the program list ────────────────────────────────────────────────────
+
+    @pyqtSlot(str)
+    def previewSearch(self, text):
+        """The search as it is being typed: the list follows it."""
+        self.model.setQuery(text)
+
+    @pyqtSlot(str)
+    def commitSearch(self, text):
+        """The search given (empty: none), the list showing what it finds."""
+        self.model.setQuery(text)
+        search = self.model.query
+        if search != self._search:
+            self._search = search
+            self.searchTextChanged.emit()
+            self.headerStateChanged.emit()
+
+    @pyqtSlot()
+    def cancelSearch(self):
+        """The keyboard closed without Input: the search as it was."""
+        self.model.setQuery(self._search)
 
     @pyqtSlot()
     def addNewProgram(self):
@@ -412,7 +455,10 @@ class ConversationalViewModel(QObject):
         except Exception as e:
             LOG.error("failed to create a program: %s", e)
             return
-        self._open_program(program, self.model.appendProgram(program))
+        # a new program is to be seen in the list, which a search would hide
+        self.commitSearch("")
+        self.model.appendProgram(program)
+        self._open_program(program)
 
     @pyqtSlot("QVariant")
     def openProgram(self, arg):
@@ -421,16 +467,15 @@ class ConversationalViewModel(QObject):
         if isinstance(arg, float) and arg.is_integer():
             arg = int(arg)
         if isinstance(arg, int):
-            program, row_index = self.model.get(arg), arg
+            program = self.model.get(arg)
         elif isinstance(arg, Program):
             program = arg
-            row_index = self.model._programs.index(arg) if arg in self.model._programs else None
         else:
-            program, row_index = None, None
+            program = None
         if program is None:
             LOG.error("openProgram: program not resolved from %r", arg)
             return
-        self._open_program(program, row_index)
+        self._open_program(program)
 
     def openProgramFile(self, json_path: str):
         """Edit, from the Programs tab: the program behind a generated file."""
@@ -444,28 +489,23 @@ class ConversationalViewModel(QObject):
             LOG.error("openProgramFile: failed to load %s: %s", json_path, e)
             return
 
-        row_index = next(
-            (i for i, existing in enumerate(self.model._programs) if existing.id == program.id),
-            -1,
-        )
-        if row_index >= 0:
-            existing = self.model.get(row_index)
+        existing = next((p for p in self.model.programs() if p.id == program.id), None)
+        if existing is not None:
             existing_edit = str(existing.header.last_edit or "")
             imported_edit = str(program.header.last_edit or "")
             if imported_edit > existing_edit:
                 # Recover any edits saved to the generated JSON copy before
                 # autosaves were redirected to the persistent program file.
                 program.filename = existing.filename
-                self.model.setProgramAt(row_index, program)
+                self.model.replaceProgram(existing, program)
             else:
                 program = existing
         else:
-            row_index = self.model.appendProgram(program)
-        self._open_program(program, row_index if row_index >= 0 else None)
+            self.model.appendProgram(program)
+        self._open_program(program)
 
-    def _open_program(self, program, row_index):
+    def _open_program(self, program):
         self.current_program = program
-        self.current_program_index = row_index
         # complete in memory - written with the next change
         self.use_case.complete_operations(program)
         self.current_op_index = self.use_case.last_operation_index(program)
@@ -488,19 +528,16 @@ class ConversationalViewModel(QObject):
             return
 
         self.model.removeProgramAt(row_index)
-        if self.current_program_index == row_index:
+        if self.current_program is program:
             self.current_program = None
-            self.current_program_index = None
             self.current_op_index = -1
-        elif self.current_program_index is not None and row_index < self.current_program_index:
-            self.current_program_index -= 1
 
     @pyqtSlot(int)
     def duplicateProgram(self, row_index):
         program = self.model.get(row_index)
         if not program:
             return
-        existing_names = {candidate.header.name for candidate in self.model._programs}
+        existing_names = {candidate.header.name for candidate in self.model.programs()}
         try:
             new_program = self.use_case.duplicate_program(program, existing_names)
         except Exception as e:
@@ -521,8 +558,7 @@ class ConversationalViewModel(QObject):
             LOG.error("failed to save the program: %s", e)
             return
 
-        if self.current_program_index is not None:
-            self.model.setProgramAt(self.current_program_index, prog)
+        self.model.updateProgram(prog)
         self._program_changed()
         self.headerStateChanged.emit()
 

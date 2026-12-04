@@ -72,6 +72,7 @@ Item {
     Connections {
         target: root.viewModel
         function onScreensChanged() { root.syncStack() }
+        function onSearchRequested() { root.openKeyboard(searchField) }
         function onGcodeGenerationStarted() { buildGcodeProgressDialog.open() }
         function onGcodeGenerationFinished() { buildGcodeProgressDialog.close() }
         function onGcodeRefused(problems) {
@@ -99,6 +100,19 @@ Item {
         title: "Imported Profile"
         caption: "Profile P" + profileId + " is now " + currentType.toUpperCase()
         onProfileTypeChosen: function(profileType) { root.viewModel.editor.edit({ profile_type: profileType }) }
+    }
+
+    // What the keyboard types the program list's search into: the list
+    // follows each key (liveEdit), Input gives the search (commit), closing
+    // the keyboard without it puts back the one before (cancelEdit).
+    QtObject {
+        id: searchField
+        readonly property string text: root.viewModel.searchText
+        readonly property string titleText: "Search programs"
+        readonly property int maximumLength: 64
+        function liveEdit(value) { root.viewModel.previewSearch(value) }
+        function commit(value) { root.viewModel.commitSearch(value); return true }
+        function cancelEdit() { root.viewModel.cancelSearch() }
     }
 
     Component.onCompleted: syncStack()

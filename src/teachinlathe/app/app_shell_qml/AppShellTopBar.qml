@@ -73,18 +73,45 @@ Rectangle {
         layoutDirection: Qt.RightToLeft
         spacing: 10
 
+        // an action is a button, or - with chipText - a chip: what a list is
+        // searched by, its X taking clearId. With spacedFromPrevious, it stands
+        // twice as far from the action on its right.
         Repeater {
             model: root.rightActions
-            delegate: ShellActionButton {
-                text: modelData.text || ""
-                iconSource: modelData.icon || ""
-                leadingIcon: modelData.leadingIcon || ""
-                leadingText: modelData.leadingText || ""
-                enabled: modelData.enabled !== false
-                checked: !!modelData.checked
-                checkable: !!modelData.checked
-                active: !!modelData.active
-                onClicked: AppShellBridge.triggerHeaderAction(modelData.id || "")
+            delegate: Loader {
+                id: actionLoader
+                readonly property var action: modelData
+                Layout.preferredHeight: Theme.buttonHeight
+                Layout.rightMargin: action.spacedFromPrevious ? parent.spacing : 0
+                sourceComponent: action.chipText ? chipComponent : buttonComponent
+
+                Component {
+                    id: buttonComponent
+                    ShellActionButton {
+                        readonly property var action: actionLoader.action
+                        text: action.text || ""
+                        iconSource: action.icon || ""
+                        leadingIcon: action.leadingIcon || ""
+                        leadingText: action.leadingText || ""
+                        enabled: action.enabled !== false
+                        checked: !!action.checked
+                        checkable: !!action.checked
+                        active: !!action.active
+                        onClicked: AppShellBridge.triggerHeaderAction(action.id || "")
+                    }
+                }
+
+                Component {
+                    id: chipComponent
+                    ShellSearchChip {
+                        readonly property var action: actionLoader.action
+                        text: action.chipText
+                        iconSource: action.chipIcon || ""
+                        clearIconSource: action.clearIcon || ""
+                        onClicked: AppShellBridge.triggerHeaderAction(action.id || "")
+                        onCleared: AppShellBridge.triggerHeaderAction(action.clearId || "")
+                    }
+                }
             }
         }
     }

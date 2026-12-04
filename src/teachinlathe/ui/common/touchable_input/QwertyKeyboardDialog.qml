@@ -17,6 +17,8 @@ Popup {
     property string titleText: "Enter text"
     // view state: what is being typed, until committed
     property string buffer: ""
+    // view state: whether the open keyboard closed on Input
+    property bool committed: false
     //: The most characters the field takes: its maximumLength (a TextField's
     //: default, 32767, leaves it unlimited in practice).
     // view state: the open field's limit
@@ -67,6 +69,7 @@ Popup {
     }
 
     function openFor(field, titleOverride) {
+        root.committed = false
         root.targetField = field
         root.titleText = titleOverride && String(titleOverride).length > 0
                        ? String(titleOverride)
@@ -139,6 +142,7 @@ Popup {
     }
 
     function _accept() {
+        root.committed = true
         if (root.targetField && root.targetField.commit)
             root.targetField.commit(root.buffer)
         root.close()
@@ -163,7 +167,16 @@ Popup {
         return false
     }
 
+    // A field that follows what is typed (a search) is told each change
+    // (liveEdit), and that the keyboard closed without Input (cancelEdit).
+    onBufferChanged: {
+        if (root.targetField && typeof root.targetField.liveEdit === "function")
+            root.targetField.liveEdit(root.buffer)
+    }
+
     onClosed: {
+        if (!committed && targetField && typeof targetField.cancelEdit === "function")
+            targetField.cancelEdit()
         if (targetField && targetField.defocus)
             targetField.defocus()
         targetField = null

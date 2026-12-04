@@ -179,6 +179,8 @@ QtObject {
     readonly property color warning:    "#ff9800"   // the manual tab already
                                                     // called this warningColor
                                                     // in three files
+    //: Behind the text a search found: a highlighter's yellow
+    readonly property color searchMatch: "#fde047"
 
     // ── Manual tab ──────────────────────────────────────────────────────────
 

@@ -33,6 +33,29 @@ Item {
             main.programsModel.sortPrograms(main.sortField, main.lastEditAscending)
     }
 
+    // Whether the search found anything in a text (the model's {text, match}
+    // parts): only then is it rich text, the rest plain - cheaper, and elided.
+    function hasMatch(parts) {
+        for (var i = 0; i < (parts ? parts.length : 0); ++i)
+            if (parts[i].match)
+                return true
+        return false
+    }
+
+    // Text cut where the search found it, as rich text: the parts found on
+    // the highlighter's yellow.
+    function markedText(parts) {
+        var html = ""
+        for (var i = 0; i < (parts ? parts.length : 0); ++i) {
+            var piece = String(parts[i].text).replace(/&/g, "&amp;").replace(/</g, "&lt;")
+                                             .replace(/>/g, "&gt;").replace(/ /g, "&nbsp;")
+            html += parts[i].match
+                    ? "<span style=\"background-color:" + Theme.searchMatch + ";\">" + piece + "</span>"
+                    : piece
+        }
+        return html
+    }
+
     Component.onCompleted: applyDefaultSort()
     onProgramsModelChanged: applyDefaultSort()
 
@@ -254,16 +277,21 @@ Item {
 
                             Rectangle { Layout.preferredWidth: 1; Layout.fillHeight: true; color: Theme.outline }
 
+                            // rich text where the search found something: no elide then, so clipped
                             Label {
-                                text: programName
+                                readonly property bool marked: main.hasMatch(programNameParts)
+                                text: marked ? main.markedText(programNameParts) : programName
+                                textFormat: marked ? Text.RichText : Text.PlainText
+                                elide: Text.ElideRight
                                 Layout.minimumWidth: main.colNameW
                                 Layout.preferredWidth: main.colNameW
                                 Layout.maximumWidth: main.colNameW
+                                Layout.fillHeight: true
                                 leftPadding: 8
+                                rightPadding: 8
+                                clip: true
                                 font.pixelSize: main.cellFontPx
-                                elide: Text.ElideRight
                                 verticalAlignment: Text.AlignVCenter
-                                Layout.alignment: Qt.AlignVCenter
                             }
 
                             Rectangle { Layout.preferredWidth: 1; Layout.fillHeight: true; color: Theme.outline }
@@ -294,19 +322,14 @@ Item {
 
                             Rectangle { Layout.preferredWidth: 1; Layout.fillHeight: true; color: Theme.outline }
 
-                            Label {
-                                text: programOperations
-                                Layout.fillWidth: true
-                                visible: false
-                            }
-
                             Item {
                                 id: operationsCell
                                 Layout.fillWidth: true
                                 Layout.fillHeight: true
 
-                                property string operationsText: programOperations
-                                readonly property bool hasOperations: operationsText !== "No operations yet, tap to change that"
+                                // the badges, {enabled, title, parts} each: those the search found first
+                                readonly property var operations: programOperations
+                                readonly property bool hasOperations: operations && operations.length > 0
                                 // view state: the badges that fit the cell's width, laid out again when it or the text changes
                                 property var displayOperations: []
                                 // view state: the badges that fit the cell's width, laid out again when it or the text changes
@@ -325,7 +348,7 @@ Item {
                                         return
                                     }
 
-                                    var ops = operationsText ? operationsText.split("||") : []
+                                    var ops = operations
                                     var maxWidth = width - 24
                                     var gap = 8
                                     var row = 1
@@ -336,7 +359,7 @@ Item {
 
                                     for (var i = 0; i < ops.length; ++i) {
                                         var op = ops[i]
-                                        var badgeWidth = badgeWidthFor(op)
+                                        var badgeWidth = badgeWidthFor(op.title)
                                         var needed = visible.length === 0 || rowWidth === 0 ? badgeWidth : rowWidth + gap + badgeWidth
 
                                         if (needed <= maxWidth) {
@@ -361,7 +384,7 @@ Item {
                                             var rebuiltRow = 1
                                             var rebuiltWidth = 0
                                             for (var j = 0; j < visible.length; ++j) {
-                                                var itemWidth = badgeWidthFor(visible[j])
+                                                var itemWidth = badgeWidthFor(visible[j].title)
                                                 var totalNeeded = (rebuiltWidth === 0) ? itemWidth : rebuiltWidth + gap + itemWidth
                                                 if (totalNeeded <= maxWidth) {
                                                     rebuiltWidth = totalNeeded
@@ -382,7 +405,7 @@ Item {
 
                                 onWidthChanged: recomputeBadges()
                                 onHasOperationsChanged: recomputeBadges()
-                                onOperationsTextChanged: recomputeBadges()
+                                onOperationsChanged: recomputeBadges()
 
                                 TextMetrics {
                                     id: badgeMetrics
@@ -401,9 +424,8 @@ Item {
                                         model: operationsCell.displayOperations
 
                                         delegate: Rectangle {
-                                            readonly property var parts: String(modelData).split("::")
-                                            readonly property bool enabledBadge: parts.length > 1 ? parts[0] === "1" : true
-                                            readonly property string badgeText: parts.length > 1 ? parts.slice(1).join("::") : String(modelData)
+                                            readonly property bool enabledBadge: !!modelData.enabled
+                                            readonly property bool marked: main.hasMatch(modelData.parts)
                                             radius: Theme.radiusLarge
                                             border.width: Theme.hairline
                                             border.color: enabledBadge ? Theme.outline : Theme.outlineDisabled
@@ -415,7 +437,8 @@ Item {
                                             Text {
                                                 id: opLabel
                                                 anchors.centerIn: parent
-                                                text: parent.badgeText
+                                                text: parent.marked ? main.markedText(modelData.parts) : modelData.title
+                                                textFormat: parent.marked ? Text.RichText : Text.PlainText
                                                 font.pixelSize: main.cellFontPx
                                                 color: parent.enabledBadge ? Theme.foregroundStrong : Theme.foregroundFaint
                                             }
@@ -457,6 +480,17 @@ Item {
                 ScrollFades {
                     anchors.fill: parent
                     flickable: list
+                }
+
+                Text {
+                    visible: list.count === 0 && main.programsModel.query !== ""
+                    anchors.centerIn: parent
+                    width: parent.width - 2 * Theme.spacing
+                    horizontalAlignment: Text.AlignHCenter
+                    wrapMode: Text.Wrap
+                    text: "No program has \u201C" + main.programsModel.query + "\u201D in its name or operations"
+                    font.pixelSize: main.cellFontPx
+                    color: Theme.foregroundMuted
                 }
 
                 }  // Item wrapper
