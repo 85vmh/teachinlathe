@@ -51,7 +51,7 @@ Item {
     signal openKeyboardRequested(var field)
 
     // a change to the header: only the fields in ``changes``
-    function editHeader(changes) { editor.edit({ header: changes }) }
+    function editHeader(changes) { editor.edit(changes) }
     function editWorkpiece(changes) { editHeader({ workpiece: changes }) }
 
     ColumnLayout {
@@ -89,6 +89,9 @@ Item {
                         font.pixelSize: root.inputFontSize
                         titleText: "Program name"
                         text: root.programName
+                        // a name another program has is refused (a toast, red text, no Input)
+                        acceptsText: function(name) { return root.editor.nameFree(name) }
+                        onTextRefused: root.editor.tellNameTaken()
                         onOpenRequested: function(field) { root.openKeyboardRequested(field) }
                         onValueCommitted: function(value) { root.editHeader({ name: value }) }
                     }

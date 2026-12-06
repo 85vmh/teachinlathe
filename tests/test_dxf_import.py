@@ -82,7 +82,7 @@ def _op_points(op):
 
 @pytest.fixture
 def use_case(tmp_path):
-    return ConversationalUseCase(programs_dir=str(tmp_path), ini=SimpleNamespace(config_dir=str(tmp_path)),
+    return ConversationalUseCase(programs_dir=str(tmp_path), ini=SimpleNamespace(internal_config_file=lambda name: str(tmp_path / name)),
                                  tools=[])
 
 

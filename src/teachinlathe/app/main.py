@@ -15,23 +15,24 @@ from PyQt6.QtQuick import QQuickWindow, QSGRendererInterface
 
 from teachinlathe import __doc__ as PACKAGE_DOC, __version__
 from teachinlathe.app.app_identity import APPLICATION_DISPLAY_NAME, APPLICATION_ID
-from teachinlathe.app.logging_setup import configure as configure_logging
+from teachinlathe.app.logging_setup import LOG_FILE_NAME, configure_console, log_to_file
 
 log = logging.getLogger(__name__)
 
 #: Where a crash (a segfault in Qt, an abort) writes every thread's Python
-#: stack: LinuxCNC's terminal shows only "Segmentation fault".
-CRASH_FILE = os.path.expanduser("~/teachinlathe_crash.log")
+#: stack, in [TeachInLathe] LOGS: LinuxCNC's terminal shows only
+#: "Segmentation fault".
+CRASH_FILE_NAME = "teachinlathe_crash.log"
 _crash_file = None
 
 
-def _report_crashes():
+def _report_crashes(path):
     global _crash_file
     try:
-        _crash_file = open(CRASH_FILE, "a", buffering=1)
+        _crash_file = open(path, "a", buffering=1)
         faulthandler.enable(file=_crash_file, all_threads=True)
     except OSError as exc:
-        log.warning("crashes will not be traced to %s: %s", CRASH_FILE, exc)
+        log.warning("crashes will not be traced to %s: %s", path, exc)
 
 
 def _log_uncaught(exc_type, exc, tb):
@@ -58,7 +59,7 @@ def parse_args(argv=None):
                         choices=['DEBUG', 'INFO', 'WARNING', 'ERROR', 'CRITICAL'],
                         help='how much to log (default: DEBUG)')
     parser.add_argument('--log-file', metavar='PATH',
-                        help='where to log (default: ~/teachinlathe.log)')
+                        help='where to log (default: teachinlathe.log in the INI\'s [TeachInLathe] LOGS)')
     parser.add_argument('--fullscreen', action='store_true',
                         help='start full screen rather than maximised')
     parser.add_argument('--version', action='version',
@@ -73,8 +74,8 @@ def parse_args(argv=None):
 
 def main(argv=None):
     args = parse_args(argv)
-    configure_logging(level=args.log_level, log_file=args.log_file)
-    _report_crashes()
+    # the console now; the log file once the INI has said where it goes
+    configure_console(level=args.log_level)
     install_exception_hook()
 
     if args.ini:
@@ -83,6 +84,15 @@ def main(argv=None):
         log.error("no INI file: pass --ini or set INI_FILE_NAME")
         return 2
     os.environ.setdefault('CONFIG_DIR', os.path.dirname(os.environ['INI_FILE_NAME']))
+
+    # The folders of [TeachInLathe]: none may be missing from the INI.
+    from teachinlathe.app.folders import prepare_folders
+    from teachinlathe.core.ini_repository import ini_repository
+    ini = ini_repository()
+    if prepare_folders(ini) is not None:
+        return 1
+    log_to_file(args.log_file or os.path.join(ini.logs_dir, LOG_FILE_NAME))
+    _report_crashes(os.path.join(ini.logs_dir, CRASH_FILE_NAME))
 
     log.info("starting %s %s with %s", APPLICATION_DISPLAY_NAME, __version__, os.environ['INI_FILE_NAME'])
 

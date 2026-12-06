@@ -108,7 +108,7 @@ def _library(place):
 @pytest.mark.parametrize("place,z", [(ZOffsetPlace.LEFT, Z_POS - WIDTH), (ZOffsetPlace.RIGHT, Z_POS)])
 def test_the_programs_gcode_is_written_for_the_blade_it_cuts_with(tmp_path, place, z):
     library = _library(place)
-    use_case = ConversationalUseCase(programs_dir=str(tmp_path), ini=SimpleNamespace(), tools=library)
+    use_case = ConversationalUseCase(programs_dir=str(tmp_path), ini=SimpleNamespace(internal_config_file=lambda name: ""), tools=library)
     program = make_new_program(str(tmp_path))
     program.operations = [_parting()]
     use_case.use_tool(program, 0, 3)

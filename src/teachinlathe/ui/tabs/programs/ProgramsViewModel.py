@@ -22,6 +22,9 @@ from teachinlathe.ui.common.images import image_url
 from teachinlathe.diagnostics.model import operations
 from teachinlathe.diagnostics.model.spans import timed
 from teachinlathe.ui.tabs.programs.filesystemview import FileSystemLocation, FileSystemViewModel, LocationType
+from teachinlathe.ui.tabs.programs.filesystemview.data_types import (
+    GENERATED_PROGRAMS, HOME, SYNCTHING_PROGRAMS, USB_STICK_PROGRAMS,
+)
 from teachinlathe.ui.tabs.programs.filesystemview.FileSystemBridge import FileSystemBridge
 from teachinlathe.ui.tabs.programs.ProgramRunViewModel import ProgramRunViewModel
 from teachinlathe.ui.tabs.programs.simulate.SimulateViewModel import SimulateViewModel
@@ -47,17 +50,13 @@ Screen = ProgramsScreen
 
 LOG = logging.getLogger(__name__)
 
-USB_STICK_SUBFOLDER = "USB Stick Programs"
-
-
 def program_locations(ini):
     """The folders the file browser lists, in the order it lists them."""
     return [
-        FileSystemLocation("Generated Programs", ini.conversational_gcode_dir, LocationType.GENERATED),
-        FileSystemLocation("USB Stick Programs",
-                           os.path.join(ini.program_prefix, USB_STICK_SUBFOLDER), LocationType.USB_STICK),
-        FileSystemLocation("SyncThing Programs", ini.syncthing_folder, LocationType.SYNCTHING),
-        FileSystemLocation("Home", os.path.expanduser("~"), LocationType.HOME, browses_folders=True),
+        FileSystemLocation(GENERATED_PROGRAMS, ini.generated_programs_dir, LocationType.GENERATED),
+        FileSystemLocation(USB_STICK_PROGRAMS, ini.usb_stick_imported_dir, LocationType.USB_STICK),
+        FileSystemLocation(SYNCTHING_PROGRAMS, ini.syncthing_ngc_dir, LocationType.SYNCTHING),
+        FileSystemLocation(HOME, os.path.expanduser("~"), LocationType.HOME, browses_folders=True),
     ]
 
 
@@ -155,7 +154,7 @@ class ProgramsViewModel(QObject):
         self._refresh_execution_view()
 
         self._file_system = FileSystemViewModel(
-            locations, self, json_folder_path=ini.conversational_json_dir)
+            locations, self, programs_folder=ini.conversational_programs_dir)
         self._file_system.fileSelected.connect(self._bridge.selectFileByAbsolutePath)
         self._file_system.fileOpenRequested.connect(self.openFileByAbsolutePath)
         self._file_system.selectionChanged.connect(self.headerStateChanged)

@@ -28,6 +28,7 @@ from teachinlathe.conversational.logic.conversational_use_case import Conversati
 from teachinlathe.conversational.logic.plan_worker import BackgroundPlanner
 from teachinlathe.conversational.gcode.gcode_builder import GcodeRefused, ToolsNotReady
 from teachinlathe.conversational.model.data_types import ImportDxfProfile, Program
+from teachinlathe.conversational.model.program_commands import name_taken
 from teachinlathe.core.positions_bridge import PositionsBridge
 from teachinlathe.core.settings_repository import GCODE_PROGRESS_DELAY_MS, settings_repository
 from teachinlathe.machine.logic.workholding_use_case import current_max_rpm
@@ -42,11 +43,15 @@ from teachinlathe.ui.tabs.conversational.qml_adapter import (
 )
 from teachinlathe.ui.tabs.programs.backplot import tool_source
 from teachinlathe.ui.tabs.programs.filesystemview import FileSystemLocation, FileSystemViewModel, LocationType
+from teachinlathe.ui.tabs.programs.filesystemview.data_types import SYNCTHING_DRAWINGS, USB_STICK
 from teachinlathe.ui.tabs.tool_library.ManualToolsViewModel import TouchedOffToolsModel
 from teachinlathe.diagnostics.model import operations
 from teachinlathe.diagnostics.model.spans import timed
 
 LOG = logging.getLogger(__name__)
+
+#: The toast for a program name another program has.
+NAME_TAKEN = "This program name already exists!"
 
 PROGRAMS = "programs"
 PROGRAM = "program"
@@ -141,7 +146,7 @@ class ConversationalViewModel(QObject):
         # A drawing is read where it is - a stick, or what SyncThing brought
         # in - into the profile, and is nothing to it after: none is kept here.
         self._dxf_file_system_view_model = FileSystemViewModel(
-            [FileSystemLocation("SyncThing", self.use_case.syncthing_folder, LocationType.SYNCTHING,
+            [FileSystemLocation(SYNCTHING_DRAWINGS, self.use_case.syncthing_dxf_dir, LocationType.SYNCTHING,
                                 browses_folders=True)],
             self,
             file_extensions=(".dxf",),
@@ -152,7 +157,7 @@ class ConversationalViewModel(QObject):
             prefers_mounted_media=True,
             show_recursive_folder_file_counts=True,
             hides_empty_folders=True,
-            drives_tab="USB Stick",
+            drives_tab=USB_STICK,
         )
         self._dxf_file_system_view_model.selectionChanged.connect(self._on_dxf_selection)
         if shell is not None:
@@ -478,29 +483,21 @@ class ConversationalViewModel(QObject):
         self._open_program(program)
 
     def openProgramFile(self, json_path: str):
-        """Edit, from the Programs tab: the program behind a generated file."""
+        """Edit, from the Programs tab: the program behind a generated file -
+        its own JSON, which is the program in the list."""
         json_path = os.path.abspath(json_path or "")
         if not json_path or not os.path.isfile(json_path):
             LOG.error("openProgramFile: missing JSON %s", json_path)
             return
-        try:
-            program = self.use_case.load_program_file(json_path)
-        except Exception as e:
-            LOG.error("openProgramFile: failed to load %s: %s", json_path, e)
-            return
-
-        existing = next((p for p in self.model.programs() if p.id == program.id), None)
-        if existing is not None:
-            existing_edit = str(existing.header.last_edit or "")
-            imported_edit = str(program.header.last_edit or "")
-            if imported_edit > existing_edit:
-                # Recover any edits saved to the generated JSON copy before
-                # autosaves were redirected to the persistent program file.
-                program.filename = existing.filename
-                self.model.replaceProgram(existing, program)
-            else:
-                program = existing
-        else:
+        program = next((p for p in self.model.programs()
+                        if os.path.abspath(p.filename or "") == json_path), None)
+        if program is None:
+            # put in the programs folder since the list was read
+            try:
+                program = self.use_case.load_program_file(json_path)
+            except Exception as e:
+                LOG.error("openProgramFile: failed to load %s: %s", json_path, e)
+                return
             self.model.appendProgram(program)
         self._open_program(program)
 
@@ -780,13 +777,27 @@ class ConversationalViewModel(QObject):
         if updated:
             self._save_current_program()
 
-    def update_header(self, payload):
+    def program_name_free(self, name) -> bool:
+        """Whether the open program may be called ``name``: not when another
+        program is (program_commands.name_taken)."""
+        return not name_taken(name, self.model.programs(), self.current_program)
+
+    def tell_name_taken(self):
+        """The toast for a name another program has."""
+        if self._shell is not None:
+            self._shell.showToast(NAME_TAKEN)
+
+    def update_header(self, patch):
         if self.current_program is None:
             return
         try:
-            self.use_case.update_header(self.current_program, to_py(payload) or {})
+            changed = self.use_case.update_header(self.current_program, to_py(patch) or {},
+                                                  self.model.programs())
         except Exception as e:
             LOG.error("header update failed: %s", e)
+            return
+        if not changed:
+            LOG.warning("header update refused: another program has the name")
             return
         self._save_current_program()
 

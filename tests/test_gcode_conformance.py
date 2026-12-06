@@ -91,7 +91,7 @@ def _profile_ops(rnd, scale):
 
 
 def _program(rnd, folder):
-    use_case = ConversationalUseCase(programs_dir=str(folder), ini=SimpleNamespace(), tools=LIBRARY)
+    use_case = ConversationalUseCase(programs_dir=str(folder), ini=SimpleNamespace(internal_config_file=lambda name: ""), tools=LIBRARY)
     program = make_new_program(str(folder))
     program.header.datum = rnd.choice([1, 2])
     program.operations = []

@@ -1,6 +1,6 @@
 """Persistent application settings.
 
-Settings are plain values kept in a JSON file next to the machine config, and
+Settings are plain values kept in a JSON file in [TeachInLathe] INTERNAL_CONFIGS, and
 each declares its type, bounds and default once. Reading one that was never
 written gives its default; writing one clamps it to its bounds and tells
 listeners.
@@ -15,7 +15,6 @@ from __future__ import annotations
 
 import json
 import logging
-import os
 from dataclasses import dataclass
 from typing import Any, Callable, Dict, Optional
 
@@ -25,7 +24,7 @@ from .ini_repository import ini_repository
 
 log = logging.getLogger(__name__)
 
-SETTINGS_FILE = 'teachinlathe_settings.json'
+SETTINGS_FILE = 'settings.json'
 
 JOG_SPEED = 'machine.jog.linear-speed'
 JOG_SPEED_PERCENTAGE = 'machine.jog.linear-speed-percentage'
@@ -81,7 +80,7 @@ class SettingsRepository(QObject):
                  path: Optional[str] = None, ini=None) -> None:
         super().__init__(parent)
         self._ini = ini_repository() if ini is None else ini
-        self._path = path or os.path.join(self._ini.config_dir, SETTINGS_FILE)
+        self._path = path or self._ini.internal_config_file(SETTINGS_FILE)
         self._values: Dict[str, Any] = {}
         self._specs: Dict[str, SettingSpec] = dict(self._default_specs())
         self._load()
@@ -202,6 +201,8 @@ class SettingsRepository(QObject):
             self._values[name] = spec.coerce(value) if spec else value
 
     def _save(self) -> None:
+        if not self._path:
+            return   # no INI (a test): kept nowhere
         persistent = {
             name: value for name, value in self._values.items()
             if self._specs.get(name) is None or self._specs[name].persistent

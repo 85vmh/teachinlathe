@@ -31,6 +31,12 @@ Popup {
     property bool symbolMode: false
     // view state: the keyboard's shift handling
     property bool shiftClickPending: false
+    // Whether the open field takes what is typed (KeyboardField.accepts): red
+    // text and no Input when it does not, and the field told at each key
+    // (onBufferChanged).
+    readonly property bool bufferAccepted: !root.targetField
+                                           || typeof root.targetField.accepts !== "function"
+                                           || root.targetField.accepts(root.buffer)
 
     property int keyWidth: 100
     property int keyHeight: 85
@@ -70,11 +76,13 @@ Popup {
 
     function openFor(field, titleOverride) {
         root.committed = false
+        // the text before the field: what the field takes is asked of its own
+        // text, not of what was typed into another one
+        root.buffer = field && field.text !== undefined ? String(field.text) : ""
         root.targetField = field
         root.titleText = titleOverride && String(titleOverride).length > 0
                        ? String(titleOverride)
                        : (field && field.titleText ? field.titleText : "Enter text")
-        root.buffer = field && field.text !== undefined ? String(field.text) : ""
         root.maxLength = field && field.maximumLength > 0 ? field.maximumLength : 32767
         root.shiftOn = root.buffer.length === 0
         root.shiftLocked = false
@@ -142,6 +150,8 @@ Popup {
     }
 
     function _accept() {
+        if (!root.bufferAccepted)
+            return
         root.committed = true
         if (root.targetField && root.targetField.commit)
             root.targetField.commit(root.buffer)
@@ -168,10 +178,14 @@ Popup {
     }
 
     // A field that follows what is typed (a search) is told each change
-    // (liveEdit), and that the keyboard closed without Input (cancelEdit).
+    // (liveEdit), and that the keyboard closed without Input (cancelEdit);
+    // one that does not take what is typed, each time (refuse).
     onBufferChanged: {
         if (root.targetField && typeof root.targetField.liveEdit === "function")
             root.targetField.liveEdit(root.buffer)
+        if (root.targetField && typeof root.targetField.refuse === "function"
+                && !root.targetField.accepts(root.buffer))
+            root.targetField.refuse(root.buffer)
     }
 
     onClosed: {
@@ -258,7 +272,7 @@ Popup {
                 font.pixelSize: 26
                 horizontalAlignment: Text.AlignLeft
                 verticalAlignment: Text.AlignVCenter
-                color: Theme.foregroundStrong
+                color: root.bufferAccepted ? Theme.foregroundStrong : Theme.danger
                 selectionColor: "transparent"
                 selectedTextColor: Theme.foregroundStrong
                 background: Rectangle {
@@ -458,6 +472,7 @@ Popup {
                     width: root.inputButtonWidth
                     height: root.keyHeight
                     text: "Input"
+                    enabled: root.bufferAccepted
                     font.pixelSize: 24
                     contentItem: Text {
                         text: parent.text
@@ -468,7 +483,8 @@ Popup {
                     }
                     background: Rectangle {
                         radius: Theme.radiusLarge
-                        color: parent.pressed ? "#2f6ed3" : "#2563eb"
+                        color: !parent.enabled ? Theme.outlineEmphasis
+                               : (parent.pressed ? "#2f6ed3" : "#2563eb")
                     }
                     onClicked: root._accept()
                 }

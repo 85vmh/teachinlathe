@@ -44,7 +44,7 @@ NECK = [_point("startPoint", 30, 0)] + [_point("lineTo", x, z) for x, z in (
 
 @pytest.fixture
 def use_case(tmp_path):
-    return ConversationalUseCase(programs_dir=str(tmp_path), ini=SimpleNamespace(), tools=TOOLS)
+    return ConversationalUseCase(programs_dir=str(tmp_path), ini=SimpleNamespace(internal_config_file=lambda name: ""), tools=TOOLS)
 
 
 @pytest.fixture

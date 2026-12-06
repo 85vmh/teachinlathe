@@ -107,7 +107,7 @@ chooses tools and drops the unused ones. There is no Change Tool operation: the 
 or the one set on the Manual Turning tab through `iocontrol.0.tool-change-pos-*` - and generates nothing while an operation
 that cuts has no tool or one not as it was chosen (`ToolsNotReady`).
 
-Programs are stored as JSON files in `conversational/` (`PROGRAMS_DIR` in `conversational_use_case.py`). The `Operation` registry maps string keys to classes:
+Programs are stored as JSON files, one each and the only copy, in the INI's `[TeachInLathe] CONVERSATIONAL_PROGRAMS`; their G-code goes to `GENERATED_PROGRAMS`, and names the program's JSON in its `( File: <file>.json )` comment (under `( Name: ... )`; written and read through `conversational/gcode/program_header.py`). Every `[TeachInLathe]` folder is required (`TEACHINLATHE_FOLDERS` in `core/ini_repository.py`): `app/folders.py` refuses to start without one and makes those not there. A file the app keeps between starts (settings, defaults, workholdings, tool library JSON, numpad values) goes in `INTERNAL_CONFIGS` (`ini.internal_config_file(name)`), never next to the INI or in the package. The `Operation` registry maps string keys to classes:
 
 ```python
 operation_types = {"facing": Facing, "drilling": Drilling, ...}

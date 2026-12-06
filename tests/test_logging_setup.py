@@ -30,7 +30,9 @@ def app_logger(tmp_path):
     log._teachinlathe_configured = False
 
     path = tmp_path / "teachinlathe.log"
-    yield logging_setup.configure(log_file=str(path)), path
+    log = logging_setup.configure_console("DEBUG")
+    logging_setup.log_to_file(str(path))
+    yield log, path
 
     for handler in log.handlers:
         handler.close()
@@ -74,10 +76,11 @@ def test_records_are_written_to_the_log_file(app_logger):
     assert "on disk" in path.read_text()
 
 
-def test_configure_is_idempotent(app_logger):
+def test_configuring_again_adds_no_handler(app_logger):
     log, path = app_logger
     before = len(log.handlers)
-    logging_setup.configure(log_file=str(path))
+    logging_setup.configure_console("DEBUG")
+    logging_setup.log_to_file(str(path))
     assert len(log.handlers) == before
 
 
@@ -102,7 +105,8 @@ def test_unwritable_log_file_does_not_stop_logging(tmp_path):
     log.handlers = []
     log._teachinlathe_configured = False
     try:
-        logging_setup.configure(log_file=str(tmp_path / "no" / "such" / "dir" / "x.log"))
+        logging_setup.configure_console("DEBUG")
+        logging_setup.log_to_file(str(tmp_path / "no" / "such" / "dir" / "x.log"))
         # The console handler is still there, so the application still logs.
         assert any(isinstance(h, logging.StreamHandler) for h in log.handlers)
     finally:

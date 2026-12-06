@@ -12,7 +12,6 @@ changed.
 from __future__ import annotations
 
 import logging
-import os
 from typing import Optional
 
 from PyQt6.QtCore import QObject, pyqtSignal
@@ -41,7 +40,7 @@ class WorkholdingUseCase(QObject):
                  positions: Optional[Positions] = None, parent: Optional[QObject] = None) -> None:
         super().__init__(parent)
         self._ini = ini_repository() if ini is None else ini
-        self._store = store or WorkholdingsFile(os.path.join(self._ini.config_dir, FILE_NAME))
+        self._store = store or WorkholdingsFile(self._ini.internal_config_file(FILE_NAME))
         self._positions = positions
         # the HAL component's pins, once attached (attach_hal)
         self._comp = None
@@ -214,7 +213,7 @@ _INSTANCE: Optional[WorkholdingUseCase] = None
 
 
 def workholding_use_case() -> WorkholdingUseCase:
-    """The shared WorkholdingUseCase, over the workholdings file next to the INI."""
+    """The shared WorkholdingUseCase, over the workholdings file in [TeachInLathe] INTERNAL_CONFIGS."""
     global _INSTANCE
     if _INSTANCE is None:
         _INSTANCE = WorkholdingUseCase()

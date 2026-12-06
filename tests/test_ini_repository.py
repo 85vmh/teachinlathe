@@ -110,20 +110,48 @@ def test_unreadable_ini_falls_back_instead_of_raising():
     assert os.path.exists(repo.program_prefix)
 
 
-# ── [TeachInLathe] SYNCTHING_FOLDER ─────────────────────────────────────
+# ── [TeachInLathe]: the application's folders ────────────────────────────
 
-def test_syncthing_folder_is_read_from_the_ini(ini, tmp_path):
-    repo = ini(f"[TeachInLathe]\nSYNCTHING_FOLDER = {tmp_path}/shared\n")
+def test_teachinlathe_folders_are_read_from_the_ini(ini, tmp_path):
+    repo = ini(f"""
+        [TeachInLathe]
+        CONVERSATIONAL_PROGRAMS = {tmp_path}/programs
+        GENERATED_PROGRAMS = {tmp_path}/ngc
+        USB_STICK_IMPORTED = {tmp_path}/usb
+        SYNCTHING = {tmp_path}/shared
+        DIAGNOSTICS = {tmp_path}/diagnostics
+        LOGS = {tmp_path}/logs
+        INTERNAL_CONFIGS = {tmp_path}/configs
+    """)
+    assert repo.folder_problems() == []
+    assert repo.syncthing_ngc_dir == f"{tmp_path}/shared/NgcFiles"
+    assert repo.syncthing_dxf_dir == f"{tmp_path}/shared/DxfFiles"
+    assert repo.internal_config_file("x.json") == f"{tmp_path}/configs/x.json"
+    assert repo.conversational_programs_dir == f"{tmp_path}/programs"
+    assert repo.generated_programs_dir == f"{tmp_path}/ngc"
+    assert repo.usb_stick_imported_dir == f"{tmp_path}/usb"
     assert repo.syncthing_folder == f"{tmp_path}/shared"
 
 
-def test_syncthing_folder_relative_is_next_to_the_ini(ini, tmp_path):
-    repo = ini("[TeachInLathe]\nSYNCTHING_FOLDER = shared\n")
-    assert repo.syncthing_folder == os.path.join(str(tmp_path), "shared")
+def test_a_teachinlathe_folder_may_start_at_home(ini):
+    repo = ini("[TeachInLathe]\nSYNCTHING = ~/Sync\n")
+    assert repo.syncthing_folder == os.path.realpath(os.path.expanduser("~/Sync"))
 
 
-def test_syncthing_folder_not_set_is_sync_in_home_with_a_warning(ini, caplog):
-    repo = ini("[DISPLAY]\nDISPLAY = teachinlathe\n")
-    with caplog.at_level("WARNING"):
-        assert repo.syncthing_folder == os.path.expanduser("~/Sync")
-    assert "SYNCTHING_FOLDER not set" in caplog.text
+def test_a_teachinlathe_folder_not_set_or_relative_is_a_problem(ini, tmp_path):
+    repo = ini(f"""
+        [TeachInLathe]
+        CONVERSATIONAL_PROGRAMS = {tmp_path}/programs
+        GENERATED_PROGRAMS = ngc
+    """)
+    assert repo.generated_programs_dir == ""
+    assert repo.syncthing_folder == ""
+    assert repo.folder_problems() == [
+        "[TeachInLathe] GENERATED_PROGRAMS = ngc is not an absolute path",
+        "[TeachInLathe] USB_STICK_IMPORTED is not set",
+        "[TeachInLathe] SYNCTHING is not set",
+        "[TeachInLathe] DIAGNOSTICS is not set",
+        "[TeachInLathe] LOGS is not set",
+        "[TeachInLathe] INTERNAL_CONFIGS is not set",
+    ]
+    assert repo.internal_config_file("x.json") == ""

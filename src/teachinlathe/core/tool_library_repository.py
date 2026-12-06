@@ -35,7 +35,6 @@ from __future__ import annotations
 import dataclasses
 import logging
 import time
-from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
 import linuxcnc
@@ -471,11 +470,11 @@ _INSTANCE: Optional[ToolLibraryRepository] = None
 
 def tool_library_repository() -> ToolLibraryRepository:
     """The shared ToolLibraryRepository, over the INI's tool table and the
-    tool library files next to it."""
+    tool library files in [TeachInLathe] INTERNAL_CONFIGS."""
     global _INSTANCE
     if _INSTANCE is None:
-        tbl_path = ini_repository().tool_table_file
+        ini = ini_repository()
         _INSTANCE = ToolLibraryRepository(
-            ToolTblFileDataSource(tbl_path),
-            LatheToolExtrasDataSource(Path(tbl_path).parent))
+            ToolTblFileDataSource(ini.tool_table_file),
+            LatheToolExtrasDataSource(ini.internal_configs_dir or None))
     return _INSTANCE

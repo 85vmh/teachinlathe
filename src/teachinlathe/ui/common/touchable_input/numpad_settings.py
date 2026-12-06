@@ -9,9 +9,9 @@ decoupled into plain JSON, with no dependency on any settings framework.
 Only entries that declare a ``last_value`` field are persisted: when the user
 picks a value for such a key it is saved so the field is repopulated with it
 next time (used for RPM / feed / CSS / max RPM). The JSON shipped in the
-package is read-only once installed, so those values go to a small overlay in
-``~/.config/teachinlathe/numpad_last_values.json`` and the shipped
-``last_value`` only serves as the default until the user picks one.
+package is read-only once installed, so those values go to a small overlay,
+``numpad_last_values.json`` in the INI's [TeachInLathe] INTERNAL_CONFIGS, and
+the shipped ``last_value`` only serves as the default until the user picks one.
 """
 
 import json
@@ -22,8 +22,8 @@ import threading
 _THIS_DIR = os.path.dirname(os.path.realpath(__file__))
 DEFAULT_PATH = os.path.join(_THIS_DIR, 'numpad_settings.json')
 
-_CONFIG_HOME = os.environ.get('XDG_CONFIG_HOME') or os.path.expanduser('~/.config')
-LAST_VALUES_PATH = os.path.join(_CONFIG_HOME, 'teachinlathe', 'numpad_last_values.json')
+#: The values picked, in [TeachInLathe] INTERNAL_CONFIGS.
+LAST_VALUES_FILE = 'numpad_last_values.json'
 
 
 class NumpadSettings:
@@ -37,8 +37,12 @@ class NumpadSettings:
             cls._instance = cls()
         return cls._instance
 
-    def __init__(self, file_path=DEFAULT_PATH, last_values_path=LAST_VALUES_PATH):
+    def __init__(self, file_path=DEFAULT_PATH, last_values_path=None):
         self._file_path = file_path
+        if last_values_path is None:
+            from teachinlathe.core.ini_repository import ini_repository
+            last_values_path = ini_repository().internal_config_file(LAST_VALUES_FILE)
+        # "" without an INI: the values picked are not kept
         self._last_values_path = last_values_path
         self._lock = threading.Lock()
         self._data = {}
@@ -107,6 +111,8 @@ class NumpadSettings:
         last_values = {key: entry['last_value']
                        for key, entry in self._data.items()
                        if 'last_value' in entry}
+        if not self._last_values_path:
+            return
         with self._lock:
             tmp_path = self._last_values_path + '.tmp'
             try:

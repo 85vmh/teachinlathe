@@ -182,12 +182,27 @@ def make_timestamped_program_path(folder_path: str):
         time.sleep(0.01)
 
 
+def name_key(name) -> str:
+    """What two program names are compared by: no case, no spaces at the ends
+    ("Flansa 1" is " flansa 1 ")."""
+    return str(name or "").strip().casefold()
+
+
+def name_taken(name, programs, program=None) -> bool:
+    """Whether another of ``programs`` than ``program`` is called ``name``
+    (name_key). No name is never taken: the program is then called by its id."""
+    key = name_key(name)
+    return bool(key) and any(other is not program and name_key(other.header.name) == key
+                             for other in programs)
+
+
 def next_duplicate_name(base_name: str, existing_names):
     stem = re.sub(r"\s+\(\d+\)$", "", base_name).rstrip()
+    taken = {name_key(name) for name in existing_names}
     suffix = 1
     while True:
         candidate = f"{stem} ({suffix})"
-        if candidate not in existing_names:
+        if name_key(candidate) not in taken:
             return candidate
         suffix += 1
 

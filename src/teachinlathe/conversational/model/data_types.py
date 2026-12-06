@@ -1,6 +1,6 @@
 import json
 import math
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, fields
 from enum import Enum
 from typing import Any, ClassVar, Dict, List, Optional, Tuple, Type
 
@@ -211,6 +211,18 @@ class Header:
     def datum_code(self) -> str:
         return f"G{53 + int(self.datum)}"
 
+    def patched(self, patch: Dict[str, Any]) -> "Header":
+        """The header with ``patch`` in it: only the fields it names, in the
+        header's own shape (``{"workpiece": {"stock_length": 80}}``), read as
+        from_dict reads a saved one."""
+        return Header.from_dict(_merged(self.to_dict(), patch))
+
+    def take(self, other: "Header") -> None:
+        """Every field of ``other``, on this header: the program keeps its
+        header object."""
+        for f in fields(Header):
+            setattr(self, f.name, getattr(other, f.name))
+
     def to_dict(self) -> Dict[str, Any]:
         return {
             "name": self.name,
@@ -222,6 +234,17 @@ class Header:
             "last_operation": self.last_operation,
             "workpiece": self.workpiece.to_dict()
         }
+
+
+def _merged(base: Dict[str, Any], patch: Dict[str, Any]) -> Dict[str, Any]:
+    """``base`` with ``patch`` in it, a nested dict merged field by field."""
+    merged = dict(base)
+    for key, value in (patch or {}).items():
+        if isinstance(value, dict) and isinstance(merged.get(key), dict):
+            merged[key] = _merged(merged[key], value)
+        else:
+            merged[key] = value
+    return merged
 
 
 def _od_or_id(profiling_type) -> str:

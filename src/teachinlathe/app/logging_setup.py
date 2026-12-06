@@ -5,8 +5,10 @@ Modules ask for their logger the plain way::
     import logging
     log = logging.getLogger(__name__)
 
-and :func:`configure` - called once from ``main()`` - attaches the handlers to
-the ``teachinlathe`` logger that all of those sit under.
+and ``main()`` attaches the handlers to the ``teachinlathe`` logger that all of
+those sit under: the console's first (:func:`configure_console`), and the log
+file's once the INI has said where it goes (:func:`log_to_file`, in
+``[TeachInLathe] LOGS``).
 
 Two things here are not decoration:
 
@@ -27,7 +29,8 @@ import sys
 #: Every logger in the application sits under this one.
 ROOT_LOGGER_NAME = "teachinlathe"
 
-DEFAULT_LOG_FILE = "~/teachinlathe.log"
+#: The log file's name, in [TeachInLathe] LOGS.
+LOG_FILE_NAME = "teachinlathe.log"
 
 WARNING_CONSOLE_FORMAT = "[%(name)s][%(levelname)s]  %(message)s"
 ERROR_CONSOLE_FORMAT = WARNING_CONSOLE_FORMAT + " (%(filename)s:%(lineno)d)"
@@ -78,24 +81,30 @@ class ConsoleFormatter(logging.Formatter):
         return formatter.format(record)
 
 
-def configure(level: str = "DEBUG", log_file: str | None = None) -> logging.Logger:
-    """Attach console and file handlers to the application logger.
-
-    Safe to call more than once: the handlers are only added the first time,
-    so a second call just updates the level.
-    """
+def configure_console(level: str = "INFO") -> logging.Logger:
+    """The console handler: all that logs before the INI says where the log
+    file goes, and all a helper process logs (the planning worker, whose
+    stderr is the application's - the application's log file is left alone).
+    Safe to call again: the handler is added once, a second call only sets
+    the level."""
     log = logging.getLogger(ROOT_LOGGER_NAME)
     log.setLevel(_level_from_name(level))
-
     if getattr(log, "_teachinlathe_configured", False):
         return log
-
     console = logging.StreamHandler()
     console.setLevel(logging.DEBUG)
     console.setFormatter(ConsoleFormatter(_stderr_is_a_terminal()))
     log.addHandler(console)
+    log._teachinlathe_configured = True
+    return log
 
-    path = os.path.expanduser(log_file or DEFAULT_LOG_FILE)
+
+def log_to_file(path: str) -> None:
+    """The log file's handler, beside the console's: once only."""
+    log = logging.getLogger(ROOT_LOGGER_NAME)
+    if any(isinstance(h, logging.FileHandler) for h in log.handlers):
+        return
+    path = os.path.expanduser(path)
     try:
         # Truncated per run: a log that only covers the
         # session being debugged is the one worth reading.
@@ -106,27 +115,8 @@ def configure(level: str = "DEBUG", log_file: str | None = None) -> logging.Logg
     except OSError:
         log.warning("could not open log file '%s'; logging to the console only",
                     path, exc_info=True)
-
-    log._teachinlathe_configured = True
-    log.debug("logging configured at %s, file: %s", level, path)
-    return log
-
-
-def configure_console(level: str = "INFO") -> logging.Logger:
-    """The console handler alone, for a helper process - the planning worker -
-    whose stderr is the application's: its messages show alongside the
-    application's, and the application's log file is left alone (configure
-    would start it over)."""
-    log = logging.getLogger(ROOT_LOGGER_NAME)
-    log.setLevel(_level_from_name(level))
-    if getattr(log, "_teachinlathe_configured", False):
-        return log
-    console = logging.StreamHandler()
-    console.setLevel(logging.DEBUG)
-    console.setFormatter(ConsoleFormatter(_stderr_is_a_terminal()))
-    log.addHandler(console)
-    log._teachinlathe_configured = True
-    return log
+        return
+    log.debug("logging to %s", path)
 
 
 def set_level(level: str) -> None:

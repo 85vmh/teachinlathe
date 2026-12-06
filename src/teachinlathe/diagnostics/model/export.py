@@ -22,9 +22,8 @@ from teachinlathe.diagnostics.model.series import BUCKET_SECONDS, MAX_SUFFIX, Ti
 from teachinlathe.diagnostics.model.units import Unit
 
 FORMAT = "teachinlathe-diagnostics/1"
-#: Where exports go: this folder of the machine's configuration, or - with
-#: none given - FALLBACK_DIRECTORY.
-DIRECTORY = "diagnostics"
+#: Where exports go with no folder given; the application gives the INI's
+#: [TeachInLathe] DIAGNOSTICS.
 FALLBACK_DIRECTORY = "~/teachinlathe-diagnostics"
 
 

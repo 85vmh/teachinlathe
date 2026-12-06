@@ -109,7 +109,7 @@ def test_without_a_pause_to_inspect_it_still_goes_back_after_every_pass():
 # ── the initial stock, inherited ────────────────────────────────────────
 
 def _use_case(tmp_path):
-    return ConversationalUseCase(programs_dir=str(tmp_path), ini=SimpleNamespace(), tools=TOOLS)
+    return ConversationalUseCase(programs_dir=str(tmp_path), ini=SimpleNamespace(internal_config_file=lambda name: ""), tools=TOOLS)
 
 
 def _program(tmp_path, operations):

@@ -20,7 +20,6 @@ from typing import List, Optional
 
 from teachinlathe.conversational.model.data_types import (
     passes_count,
-    AfterLastOperation,
     DefineProfile,
     DefineRadialProfile,
     Drilling,
@@ -29,7 +28,6 @@ from teachinlathe.conversational.model.data_types import (
     GrooveBidirectional,
     GrooveFinishing,
     GrooveRoughing,
-    Header,
     ImportDxfProfile,
     Knurling,
     Operation,
@@ -44,7 +42,6 @@ from teachinlathe.conversational.model.data_types import (
     Threading,
     Turning,
     TurningFinish,
-    Workpiece,
     operation_types,
 )
 from teachinlathe.conversational.model.program_commands import (
@@ -59,6 +56,7 @@ from teachinlathe.conversational.model.program_commands import (
     insert_default_operation,
     insert_define_profile,
     move_operation,
+    name_taken,
     next_profile_id,
 )
 from teachinlathe.conversational.model.updaters import (
@@ -105,9 +103,6 @@ from teachinlathe.core.ini_repository import ini_repository
 
 log = logging.getLogger(__name__)
 
-#: Where the conversational programs are kept, one JSON file each.
-PROGRAMS_DIR = "/home/cnc/Work/teachinlathe/conversational"
-
 TIMESTAMP_FORMAT = "%Y-%m-%d %H:%M:%S"
 
 
@@ -127,16 +122,16 @@ def _set_if_given(op, payload, key, attr, convert):
 
 
 class ConversationalUseCase:
-    def __init__(self, programs_dir: str = PROGRAMS_DIR, ini=None, tools=None, defaults=None) -> None:
-        self.programs_dir = programs_dir
+    def __init__(self, programs_dir: Optional[str] = None, ini=None, tools=None, defaults=None) -> None:
         self._ini = ini_repository() if ini is None else ini
+        # the conversational programs, one JSON file each: the INI's
+        # [TeachInLathe] CONVERSATIONAL_PROGRAMS, unless given another
+        self.programs_dir = programs_dir or self._ini.conversational_programs_dir
         # what a new operation starts with from the last of its type: the
-        # file in the machine's config directory, unless given another store
-        # (in memory, with an ini that has no config directory)
+        # file in [TeachInLathe] INTERNAL_CONFIGS, unless given another store
+        # (in memory, with an ini that has no such folder: "")
         if defaults is None:
-            config_dir = getattr(self._ini, "config_dir", None)
-            defaults = OperationDefaultsStore(
-                os.path.join(config_dir, OPERATION_DEFAULTS_FILE) if config_dir else None)
+            defaults = OperationDefaultsStore(self._ini.internal_config_file(OPERATION_DEFAULTS_FILE) or None)
         self._defaults = defaults
         # where tools are looked up: the Tool Library, unless given another
         # (a ToolSnapshot)
@@ -173,9 +168,9 @@ class ConversationalUseCase:
         return tool_library_repository()
 
     @property
-    def syncthing_folder(self) -> str:
+    def syncthing_dxf_dir(self) -> str:
         """Where SyncThing brings drawings in from the other machines."""
-        return self._ini.syncthing_folder
+        return self._ini.syncthing_dxf_dir
 
     # ── programs ────────────────────────────────────────────────────────────
 
@@ -357,25 +352,24 @@ class ConversationalUseCase:
         return -1
 
     def generate_gcode(self, program: Program) -> str:
-        """Writes the program's G-code, and the copy of the program the
-        Programs tab opens again for editing. Returns the .ngc path. Raises
+        """Writes the program's G-code. Returns the .ngc path. Raises
         ToolsNotReady while a tool it cuts with is not as chosen."""
         from teachinlathe.conversational.gcode import build_ngc_from_program
 
         self.check_tools(program)
-        gcode_dir, json_path = self.export_program(program)
+        gcode_dir, json_path = self.gcode_destination(program)
         return build_ngc_from_program(program, self._tool_library(), output_dir=gcode_dir, source_json=json_path)
 
     def gcode_job(self, program: Program):
         """What building the program's G-code away from the application
-        takes (plan_worker's ``generate_gcode``): the program, written out
-        as for generate_gcode, and the Tool Library as it is now. Raises
+        takes (plan_worker's ``generate_gcode``): the program, where its
+        G-code goes, and the Tool Library as it is now. Raises
         ToolsNotReady, as generate_gcode does."""
         from teachinlathe.tooling.model.tool_snapshot import ToolSnapshot
 
         self.complete_operations(program)
         self.check_tools(program)
-        gcode_dir, json_path = self.export_program(program)
+        gcode_dir, json_path = self.gcode_destination(program)
         return program, gcode_dir, json_path, ToolSnapshot.of(self._tool_library())
 
     def check_tools(self, program: Program) -> None:
@@ -387,32 +381,11 @@ class ConversationalUseCase:
         if problems:
             raise ToolsNotReady(problems)
 
-    def export_program(self, program: Program):
-        """Writes the copy of the program the Programs tab opens again for
-        editing; returns (the G-code folder, that copy's path)."""
-        json_dir = self._ini.conversational_json_dir
-        gcode_dir = self._ini.conversational_gcode_dir
-        base_name = program.header.name or program.id or "program"
-        base_name = "".join(c for c in str(base_name) if c.isalnum() or c in ("-", "_", " ")).strip()
-        base_name = base_name.replace(" ", "_")
-        current_json_path = os.path.abspath(program.filename or "")
-        if current_json_path and os.path.dirname(current_json_path) == os.path.abspath(json_dir):
-            json_path = current_json_path
-        else:
-            json_path = os.path.join(json_dir, base_name + ".json")
-
-        os.makedirs(os.path.dirname(json_path), exist_ok=True)
-        with open(json_path, "w", encoding="utf-8") as handle:
-            handle.write(program.to_json())
-
-        # Deliberately not touching program.filename: that is the authoritative
-        # path in programs_dir, the only place load_programs() reads at
-        # startup. Repointing it here sent every later autosave into the
-        # export folder, so edits made after generating G-code disappeared on
-        # restart. The exported copy is passed as source_json instead, so the
-        # .ngc still carries the ( Program: <file>.json ) comment that the
-        # Programs screen reads to enable Edit.
-        return gcode_dir, json_path
+    def gcode_destination(self, program: Program):
+        """Where the program's G-code goes, and the program file the .ngc
+        names in its ( File: <file>.json ) comment - the program's own and
+        only JSON, which the Programs tab opens again for editing."""
+        return self._ini.generated_programs_dir, program.filename or ""
 
     # ── operations ──────────────────────────────────────────────────────────
 
@@ -537,44 +510,16 @@ class ConversationalUseCase:
             self._follow_profile_type(program, op, index)
         return True
 
-    def update_header(self, program: Program, payload: dict) -> None:
-        hdr = payload.get("header", payload)
-        header = program.header
-
-        if "name" in hdr:
-            header.name = str(hdr["name"])
-        if hdr.get("created_date") is not None:
-            header.created_date = str(hdr["created_date"])
-        if "units" in hdr:
-            header.units = str(hdr["units"])
-        if "datum" in hdr:
-            try:
-                header.datum = Header.datum_from_value(hdr["datum"])
-            except Exception:
-                pass
-        if hdr.get("last_edit") is not None:
-            header.last_edit = str(hdr["last_edit"])
-        if hdr.get("after_last_operation") is not None:
-            try:
-                header.after_last_operation = AfterLastOperation(str(hdr["after_last_operation"]).lower())
-            except ValueError:
-                pass
-
-        wp_payload = hdr.get("workpiece")
-        if isinstance(wp_payload, dict):
-            wp = header.workpiece
-            if wp is None:
-                wp = Workpiece(material="", external_diameter=0.0,
-                               internal_diameter=0.0, stickout_length=0.0, stock_length=0.0)
-            if "material" in wp_payload:
-                wp.material = str(wp_payload["material"])
-            for key in ("external_diameter", "internal_diameter", "stickout_length", "stock_length"):
-                if key in wp_payload:
-                    try:
-                        setattr(wp, key, float(wp_payload[key]))
-                    except Exception:
-                        pass
-            header.workpiece = wp
+    def update_header(self, program: Program, patch: dict, programs) -> bool:
+        """The header changed by ``patch``, in its own shape (Header.patched).
+        No name: the program is called by its id (program_<timestamp>). Refused
+        - False, nothing changed - when another of ``programs`` has the name."""
+        header = program.header.patched(patch)
+        header.name = str(header.name or "").strip() or program.id
+        if name_taken(header.name, programs, program):
+            return False
+        program.header.take(header)
+        return True
 
     def add_dxf_profile(self, program: Program, index: int, dxf_file_path: str,
                         quarter_turns: int = 0) -> int:

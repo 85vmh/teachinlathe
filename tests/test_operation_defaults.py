@@ -33,8 +33,8 @@ from teachinlathe.conversational.store.operation_defaults_store import (
 
 
 def _use_case(tmp_path):
-    """A use case with the defaults file in ``tmp_path``, as its config directory."""
-    return ConversationalUseCase(programs_dir=str(tmp_path), ini=SimpleNamespace(config_dir=str(tmp_path)),
+    """A use case with the defaults file in ``tmp_path``, as its INTERNAL_CONFIGS."""
+    return ConversationalUseCase(programs_dir=str(tmp_path), ini=SimpleNamespace(internal_config_file=lambda name: str(tmp_path / name)),
                                  tools=[])
 
 
@@ -252,8 +252,8 @@ def test_a_file_that_cannot_be_read_is_none(tmp_path):
     assert OperationDefaultsStore(str(path)).patch_for("facing") == {}
 
 
-def test_without_a_config_directory_nothing_is_written(tmp_path):
-    use_case = ConversationalUseCase(programs_dir=str(tmp_path), ini=SimpleNamespace(), tools=[])
+def test_without_an_internal_configs_folder_nothing_is_written(tmp_path):
+    use_case = ConversationalUseCase(programs_dir=str(tmp_path), ini=SimpleNamespace(internal_config_file=lambda name: ""), tools=[])
     program = _program(tmp_path)
     index, _ = _add(use_case, program, "facing")
     use_case.edit_operation(program, "facing", index, {"cutting_parameters": {"doc": 1.5}})

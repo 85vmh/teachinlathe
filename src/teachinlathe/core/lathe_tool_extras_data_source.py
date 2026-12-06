@@ -3,8 +3,9 @@
 They hold what the LinuxCNC tool table has no column for - which cutting
 tool is in which holder, what that tool is, whether the holder has been
 touched off with it, when it was last used - and which tool was in the
-spindle, which LinuxCNC forgets across a restart. They live next to the tool
-table: they describe this machine's tooling, not a program.
+spindle, which LinuxCNC forgets across a restart. They live in the INI's
+[TeachInLathe] INTERNAL_CONFIGS: they describe this machine's tooling, not a
+program.
 
 The offsets themselves are not here: the tool table has them.
 
@@ -39,10 +40,12 @@ _TBL_FIELDS = ("x_offset", "z_offset")
 
 
 class LatheToolExtrasDataSource:
-    def __init__(self, directory: str | Path) -> None:
-        directory = Path(directory)
-        self._holders_path = directory / TOOL_HOLDERS_FILE
-        self._tools_path = directory / CUTTING_TOOLS_FILE
+    def __init__(self, directory: str | Path | None) -> None:
+        """The files in ``directory``; with none (no INI: a test, a tool),
+        the default tooling, kept nowhere."""
+        directory = Path(directory) if directory else None
+        self._holders_path = directory / TOOL_HOLDERS_FILE if directory else None
+        self._tools_path = directory / CUTTING_TOOLS_FILE if directory else None
 
     # ── Cutting tools ───────────────────────────────────────────────────────
 
@@ -103,9 +106,11 @@ def _holder_from_json(raw: dict) -> ToolHolder:
     return from_json(ToolHolder, raw)
 
 
-def _read(path: Path) -> Optional[object]:
-    """The parsed file; None when there is no file yet, [] when there is
-    one that cannot be read."""
+def _read(path: Optional[Path]) -> Optional[object]:
+    """The parsed file; None when there is no file yet (or no folder for it),
+    [] when there is one that cannot be read."""
+    if path is None:
+        return None
     if not path.exists():
         log.info("%s not found, creating it with the default tooling", path)
         return None
@@ -116,9 +121,11 @@ def _read(path: Path) -> Optional[object]:
         return []
 
 
-def _write_json(path: Path, data: object) -> None:
+def _write_json(path: Optional[Path], data: object) -> None:
     """Write through a temporary file, so a crash mid-write leaves the
-    previous file rather than half of a new one."""
+    previous file rather than half of a new one. Nothing without a folder."""
+    if path is None:
+        return
     tmp = path.with_suffix(path.suffix + ".tmp")
     tmp.write_text(json.dumps(data, indent=4, ensure_ascii=False) + "\n", encoding="utf-8")
     os.replace(tmp, path)

@@ -10,8 +10,15 @@ TextField {
     property int hAlign: Text.AlignLeft
     property int fontPixelSize: 20
 
+    // What the field takes, as it is typed: a function(text) -> bool, bound
+    // by its user (a program name another program has: not); null takes all.
+    // The keyboard shows text it does not take in red, and no Input for it,
+    // and reports it at each key (textRefused).
+    property var acceptsText: null
+
     signal openRequested(Item field)
     signal valueCommitted(string value)
+    signal textRefused(string value)
 
     // view state: the keyboard open on this field
     property bool keyboardActive: false
@@ -83,6 +90,14 @@ TextField {
             root.openRequested(root)
         }
         onPressedChanged: if (pressed) Qt.inputMethod.hide()
+    }
+
+    function accepts(value) {
+        return !root.acceptsText || root.acceptsText(String(value))
+    }
+
+    function refuse(value) {
+        root.textRefused(String(value))
     }
 
     // reports the value; the field never sets its own ``text`` - bound by its

@@ -220,8 +220,19 @@ class HeaderEditorViewModel(OperationEditorViewModel):
     @pyqtSlot("QVariant")
     def edit(self, patch):
         """Change the header by ``patch``: only the fields it names, in the
-        header's own shape (``{"header": {"workpiece": {"stock_length": 80}}}``)."""
+        header's own shape (``{"workpiece": {"stock_length": 80}}``)."""
         self._tab.update_header(to_py(patch))
+
+    @pyqtSlot(str, result=bool)
+    def nameFree(self, name):
+        """Whether the program may be called ``name``: not when another
+        program is."""
+        return self._tab.program_name_free(name)
+
+    @pyqtSlot()
+    def tellNameTaken(self):
+        """A name typed that another program has: a toast says so."""
+        self._tab.tell_name_taken()
 
 
 class ToolCard(QObject):

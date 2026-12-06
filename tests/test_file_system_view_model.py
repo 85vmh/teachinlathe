@@ -214,7 +214,7 @@ def test_drives_as_one_tab_there_with_none_disabled(made, tree, tmp_path):
     vm = _browser(made, tree, drives=drives, drives_tab="USB Stick", prefers_mounted_media=True)
 
     assert _names(vm) == [("SyncThing", True, True), ("USB Stick", False, False)]
-    vm.selectLocation("USB Stick")   # none: nothing to show
+    vm.selectLocation(1)   # none: nothing to show
     assert vm.currentLocationName == "SyncThing"
 
     drives.connect_drive("STICK", stick)
@@ -225,8 +225,8 @@ def test_drives_as_one_tab_there_with_none_disabled(made, tree, tmp_path):
     assert vm.isInMountedMedia
     assert set(_rows(vm)) == {"s.dxf"}
 
-    vm.selectLocation("SyncThing")
-    vm.selectLocation("USB Stick")
+    vm.selectLocation(0)
+    vm.selectLocation(1)
     assert vm.currentLocationName == "STICK"
 
 
@@ -264,11 +264,11 @@ def test_a_drive_gone_takes_its_counts_not_the_others(made, tree, tmp_path):
     vm = _browser(made, tree, drives=drives)
     _counted(vm)                          # SyncThing's
     drives.connect_drive("STICK", stick)
-    vm.selectLocation("STICK")
+    vm.selectLocation(1)
     _counted(vm)                          # the stick's
 
     drives.disconnect_drive("STICK")
-    vm.selectLocation("SyncThing")
+    vm.selectLocation(0)
 
     # shown counted at once: not counted again
     assert _rows(vm)["parts"]["folderFileCountDisplay"] == "[has 3 .dxf files]"
@@ -290,7 +290,7 @@ def test_rescan_goes_back_to_the_first_drive_at_its_root(made, tree, tmp_path):
     (stick / "sub").mkdir(parents=True)
     drives = FakeDrives()
     vm = _browser(made, tree, drives=drives, prefers_mounted_media=True)
-    vm.selectLocation("SyncThing")
+    vm.selectLocation(0)
     vm.navigateInto("parts")
     drives.connect_drive("STICK", stick)
     vm.navigateInto("sub")
@@ -319,7 +319,7 @@ def test_unmount_is_offered_on_a_drive_alone(on_stick):
     vm, _drives = on_stick
     assert vm.canUnmount
 
-    vm.selectLocation("SyncThing")
+    vm.selectLocation(0)
     assert not vm.canUnmount
 
 

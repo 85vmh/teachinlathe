@@ -68,7 +68,7 @@ def _operation(data, order):
 def _program(tmp_path, operations, tools_of, after_last="do_nothing"):
     """A program of ``operations`` (dicts), each cutting one with the holder
     ``tools_of`` gives it by index."""
-    use_case = ConversationalUseCase(programs_dir=str(tmp_path), ini=SimpleNamespace(), tools=TOOLS)
+    use_case = ConversationalUseCase(programs_dir=str(tmp_path), ini=SimpleNamespace(internal_config_file=lambda name: ""), tools=TOOLS)
     program = make_new_program(str(tmp_path))
     program.operations = [_operation(op, k + 1) for k, op in enumerate(operations)]
     program.header.after_last_operation = after_last

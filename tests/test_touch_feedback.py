@@ -24,7 +24,8 @@ def app():
 
 @pytest.fixture
 def setup(app, tmp_path):
-    ini = SimpleNamespace(config_dir=str(tmp_path), default_jog_velocity=180,
+    ini = SimpleNamespace(internal_config_file=lambda name: str(tmp_path / name),
+                          default_jog_velocity=180,
                           max_jog_velocity=600)
     settings = SettingsRepository(ini=ini)
     window = QQuickWindow()

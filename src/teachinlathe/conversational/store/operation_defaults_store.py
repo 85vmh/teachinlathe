@@ -1,5 +1,5 @@
 """The last values a new operation starts with (model.operation_defaults),
-kept in a JSON file in the machine's config directory: one patch per type of
+kept in a JSON file in [TeachInLathe] INTERNAL_CONFIGS: one patch per type of
 operation, ``{"facing": {"speeds_and_feeds": {...}, ...}, ...}``.
 
 With no path it keeps them in memory only. A file that cannot be read is
@@ -15,7 +15,7 @@ from typing import Any, Dict, Optional
 
 log = logging.getLogger(__name__)
 
-OPERATION_DEFAULTS_FILE = "teachinlathe_operation_defaults.json"
+OPERATION_DEFAULTS_FILE = "operation_defaults.json"
 
 
 class OperationDefaultsStore:

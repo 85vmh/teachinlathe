@@ -6,7 +6,9 @@ there so a new entry does not need a new dependency.
 The INI is static configuration, read once at startup, so this class is
 deliberately plain Python: no QObject, no signals, nothing to poll. A missing
 or unreadable INI is not an error here - every accessor falls back the way
-LinuxCNC's own front-ends do, so callers need no try/except.
+LinuxCNC's own front-ends do, so callers need no try/except. The exception is
+the application's own folders in [TeachInLathe]: they have no fallback, and the
+application does not start without them (``folder_problems``, app/folders.py).
 """
 
 from __future__ import annotations
@@ -20,10 +22,6 @@ import linuxcnc
 log = logging.getLogger(__name__)
 
 NC_FILES_FALLBACK = "~/linuxcnc/nc_files"
-
-#: Where conversational programs are exported to, under the program prefix.
-CONVERSATIONAL_GCODE_SUBFOLDER = "Conversational Gcode"
-CONVERSATIONAL_JSON_SUBFOLDER = "Conversational Json"
 
 # ── The INI's sections and keys this application reads ─────────────────────
 # Each section's name, then its keys, in the order the sections come in a
@@ -58,11 +56,51 @@ TOOL_TABLE = "TOOL_TABLE"
 #: What LinuxCNC reads when TOOL_TABLE is not set, next to the INI.
 DEFAULT_TOOL_TABLE = "tool.tbl"
 
-# [TeachInLathe] - this application's own
+# [TeachInLathe] - this application's own: its folders, every one required
 TEACHINLATHE = "TeachInLathe"
-SYNCTHING_FOLDER = "SYNCTHING_FOLDER"
-#: What SYNCTHING_FOLDER is when the INI does not say.
-SYNCTHING_FOLDER_FALLBACK = "~/Sync"
+CONVERSATIONAL_PROGRAMS = "CONVERSATIONAL_PROGRAMS"
+GENERATED_PROGRAMS = "GENERATED_PROGRAMS"
+USB_STICK_IMPORTED = "USB_STICK_IMPORTED"
+SYNCTHING = "SYNCTHING"
+DIAGNOSTICS = "DIAGNOSTICS"
+LOGS = "LOGS"
+INTERNAL_CONFIGS = "INTERNAL_CONFIGS"
+
+#: The folders under SYNCTHING, made at start-up as it is: the programs
+#: brought in from the other machines, and their drawings.
+SYNCTHING_NGC_FILES = "NgcFiles"
+SYNCTHING_DXF_FILES = "DxfFiles"
+
+#: The folders of [TeachInLathe], in the order the section lists them: each
+#: key, what the folder holds, and an example value. The application does not
+#: start without all of them (app/folders.py); a folder not there is made.
+TEACHINLATHE_FOLDERS = (
+    (CONVERSATIONAL_PROGRAMS,
+     "The conversational programs, one JSON file each - the only copy of each program.",
+     "~/TeachInLathe/Conversational Programs"),
+    (GENERATED_PROGRAMS,
+     "The G-code (.ngc) generated from the conversational programs: the Programs tab's "
+     "Generated Programs.",
+     "~/TeachInLathe/Generated Programs"),
+    (USB_STICK_IMPORTED,
+     "The .ngc files copied from a USB stick: nothing runs from the stick itself, only once "
+     "copied here. The Programs tab's USB Stick Programs.",
+     "~/TeachInLathe/USB Stick Imported"),
+    (SYNCTHING,
+     "The folder SyncThing keeps in step with the other machines: the programs brought in from "
+     f"them in {SYNCTHING_NGC_FILES}, their DXF drawings in {SYNCTHING_DXF_FILES}.",
+     "~/Sync"),
+    (DIAGNOSTICS,
+     "Where the diagnostics are exported to (Machine Settings).",
+     "~/TeachInLathe/Diagnostics"),
+    (LOGS,
+     "The application's log (teachinlathe.log, a new one each start) and its crash log.",
+     "~/TeachInLathe/Logs"),
+    (INTERNAL_CONFIGS,
+     "What the application keeps between starts: its settings, the operation defaults, the "
+     "workholdings, the tool library's holders and cutting tools, the numpad's last values.",
+     "~/TeachInLathe/InternalConfigs"),
+)
 
 # [AXIS_<letter>], e.g. [AXIS_X]
 AXIS_SECTION = "AXIS_{}"
@@ -177,26 +215,96 @@ class IniRepository:
                     NC_FILES_FALLBACK)
         return os.path.expanduser("~/")
 
+    # -- [TeachInLathe]: the application's folders ------------------------
+
+    def _teachinlathe_folder(self, key: str) -> str:
+        """``[TeachInLathe] <key>`` as an absolute path (``~`` and ``$VARS``
+        expanded), or "" when it is not set or not absolute - which
+        folder_problems() reports, and the application does not start with."""
+        raw = (self.find(TEACHINLATHE, key) or "").strip()
+        if not raw:
+            return ""
+        path = os.path.expanduser(os.path.expandvars(raw))
+        return os.path.realpath(path) if os.path.isabs(path) else ""
+
+    def folder_problems(self) -> list[str]:
+        """What is wrong with the [TeachInLathe] folders, a line each: a key
+        not set, or a path not absolute. Empty when all are as they should be."""
+        problems = []
+        for key, path in self.teachinlathe_folders().items():
+            if not path:
+                raw = (self.find(TEACHINLATHE, key) or "").strip()
+                problems.append(f"[{TEACHINLATHE}] {key} = {raw} is not an absolute path" if raw
+                                else f"[{TEACHINLATHE}] {key} is not set")
+        return problems
+
+    def teachinlathe_folders(self) -> dict[str, str]:
+        """Every [TeachInLathe] folder by its key, in section order: its
+        absolute path, or "" when not set or not absolute."""
+        return {key: self._teachinlathe_folder(key) for key, _what, _example in TEACHINLATHE_FOLDERS}
+
+    @property
+    def conversational_programs_dir(self) -> str:
+        """``[TeachInLathe] CONVERSATIONAL_PROGRAMS``: the conversational
+        programs, one JSON file each - the only copy of each."""
+        return self._teachinlathe_folder(CONVERSATIONAL_PROGRAMS)
+
+    @property
+    def generated_programs_dir(self) -> str:
+        """``[TeachInLathe] GENERATED_PROGRAMS``: the G-code generated from
+        the conversational programs."""
+        return self._teachinlathe_folder(GENERATED_PROGRAMS)
+
+    @property
+    def usb_stick_imported_dir(self) -> str:
+        """``[TeachInLathe] USB_STICK_IMPORTED``: the .ngc files copied from
+        a USB stick, the only way one of them is run."""
+        return self._teachinlathe_folder(USB_STICK_IMPORTED)
+
     @property
     def syncthing_folder(self) -> str:
-        """``[TeachInLathe] SYNCTHING_FOLDER``: the folder SyncThing keeps in
-        step with the other machines - programs and drawings brought in from
-        them. ``~/Sync`` when the INI does not say."""
-        if not self.find(TEACHINLATHE, SYNCTHING_FOLDER):
-            log.warning("[%s] %s not set in the INI, using '%s'",
-                        TEACHINLATHE, SYNCTHING_FOLDER, SYNCTHING_FOLDER_FALLBACK)
-        return self.file_path(TEACHINLATHE, SYNCTHING_FOLDER, default=SYNCTHING_FOLDER_FALLBACK)
+        """``[TeachInLathe] SYNCTHING``: the folder SyncThing keeps in step
+        with the other machines - programs and drawings brought in from them."""
+        return self._teachinlathe_folder(SYNCTHING)
 
     @property
-    def conversational_gcode_dir(self) -> str:
-        """Where the G-code generated from conversational programs goes."""
-        return os.path.join(self.program_prefix, CONVERSATIONAL_GCODE_SUBFOLDER)
+    def syncthing_ngc_dir(self) -> str:
+        """The programs SyncThing brings in: ``NgcFiles`` under SYNCTHING."""
+        return self._under(SYNCTHING, SYNCTHING_NGC_FILES)
 
     @property
-    def conversational_json_dir(self) -> str:
-        """Where the conversational program behind each generated file is
-        copied, for the Programs tab to open it again for editing."""
-        return os.path.join(self.program_prefix, CONVERSATIONAL_JSON_SUBFOLDER)
+    def syncthing_dxf_dir(self) -> str:
+        """The drawings SyncThing brings in: ``DxfFiles`` under SYNCTHING."""
+        return self._under(SYNCTHING, SYNCTHING_DXF_FILES)
+
+    @property
+    def diagnostics_dir(self) -> str:
+        """``[TeachInLathe] DIAGNOSTICS``: where the diagnostics are exported to."""
+        return self._teachinlathe_folder(DIAGNOSTICS)
+
+    @property
+    def logs_dir(self) -> str:
+        """``[TeachInLathe] LOGS``: the application's log and crash log."""
+        return self._teachinlathe_folder(LOGS)
+
+    @property
+    def internal_configs_dir(self) -> str:
+        """``[TeachInLathe] INTERNAL_CONFIGS``: the files the application keeps
+        between starts (settings, defaults, workholdings, tool library, ...)."""
+        return self._teachinlathe_folder(INTERNAL_CONFIGS)
+
+    def internal_config_file(self, name: str) -> str:
+        """The file ``name`` in INTERNAL_CONFIGS; "" without the folder."""
+        return self._under(INTERNAL_CONFIGS, name)
+
+    def _under(self, key: str, name: str) -> str:
+        folder = self._teachinlathe_folder(key)
+        return os.path.join(folder, name) if folder else ""
+
+    def folders_to_make(self) -> list[str]:
+        """Every folder the application makes at start-up when it is not
+        there: each [TeachInLathe] folder, and those under SYNCTHING."""
+        return [*self.teachinlathe_folders().values(), self.syncthing_ngc_dir, self.syncthing_dxf_dir]
 
     @property
     def tool_table_file(self) -> str:

@@ -1,6 +1,5 @@
 import logging
 import os
-import re
 import shutil
 import stat
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -9,14 +8,14 @@ from PyQt6.QtCore import (
     pyqtProperty, pyqtSignal, pyqtSlot,
 )
 
+from teachinlathe.conversational.gcode.program_header import program_json_of
 from teachinlathe.core.date_utils import format_recent_timestamp
 
-from .data_types import FileSystemEntry, FileSystemLocation, LocationType
+from .data_types import LOCATION_ICONS, FileSystemEntry, FileSystemLocation, LocationType
 
 LOG = logging.getLogger(__name__)
 
 GCODE_EXTENSIONS = ('.ngc', '.nc', '.gcode', '.G', '.NGC', '.NC')
-PROGRAM_HEADER_RE = re.compile(r"^\s*\(\s*Program:\s*(?P<program>.*?)\s*\)\s*$")
 
 #: how long the list waits for more folder counts before it is shown again
 COUNTS_SHOWN_EVERY_MS = 250
@@ -148,6 +147,10 @@ def _icon(entry: FileSystemEntry) -> str:
     return FILE_ICONS.get(os.path.splitext(entry.name)[1].lower(), PROGRAM_ICON)
 
 
+#: The drives' tab, among the locations' (drives_tab): it shows the first drive mounted.
+_DRIVES_TAB = object()
+
+
 def _drive_location(name: str, path: str) -> FileSystemLocation:
     """A mounted drive: browsed folder by folder."""
     return FileSystemLocation(name, path, LocationType.MOUNTED_MEDIA, browses_folders=True)
@@ -193,7 +196,7 @@ class FileSystemViewModel(QObject):
         self,
         locations: list,
         parent=None,
-        json_folder_path: str = "",
+        programs_folder: str = "",
         file_extensions: tuple[str, ...] | None = None,
         file_filter_label: str = "NGC",
         allow_file_filter_toggle: bool = True,
@@ -228,7 +231,8 @@ class FileSystemViewModel(QObject):
         super().__init__(parent)
         self._static: list[FileSystemLocation] = list(locations)
         self._mounted: list[FileSystemLocation] = []
-        self._current_name: str = self._static[0].name if self._static else ""
+        # the location shown: one of _static or _mounted, itself
+        self._current: FileSystemLocation | None = self._static[0] if self._static else None
         self._current_path: str = ""
         self._selected_path: str = ""
         self._show_folders: bool = bool(show_folders)
@@ -253,7 +257,7 @@ class FileSystemViewModel(QObject):
         self._is_copying: bool = False
         self._copy_progress: float = 0.0
         self._copy_worker: _CopyWorker | None = None
-        self._json_folder_path = os.path.abspath(json_folder_path) if json_folder_path else ""
+        self._programs_folder = programs_folder
         # how many matching files each folder holds, at any depth: counted on
         # a worker thread (a stick's first walk takes seconds), each folder
         # once, until something changes (a drive comes or goes, a watched
@@ -287,7 +291,7 @@ class FileSystemViewModel(QObject):
         for drive in self._drives.drives:
             self._mounted.append(_drive_location(drive.name, drive.path))
         if self._prefers_mounted_media and self._mounted:
-            self._current_name = self._mounted[0].name
+            self._current = self._mounted[0]
 
         self._dir_watcher = QFileSystemWatcher(self)
         self._dir_watcher.directoryChanged.connect(self._on_directory_changed)
@@ -299,26 +303,27 @@ class FileSystemViewModel(QObject):
 
     @pyqtProperty("QVariantList", notify=locationsChanged)
     def locations(self) -> list:
-        def entry(name, available, selected, mounted, location_type):
-            return {"name": name, "type": location_type.value, "isAvailable": available,
-                    "isSelected": selected, "isMountedMedia": mounted}
+        """The tabs (selectLocation takes their index): each one's name, icon,
+        and whether it can be shown and is."""
+        def entry(name, available, selected, location_type):
+            return {"name": name, "icon": LOCATION_ICONS[location_type],
+                    "isAvailable": available, "isSelected": selected}
 
-        result = [entry(loc.name, os.path.isdir(loc.root_path), loc.name == self._current_name,
-                        False, loc.location_type)
-                  for loc in self._static]
-        if self._drives_tab:
-            # the first drive mounted, under the tab's name; none: disabled
-            result.append(entry(self._drives_tab, bool(self._mounted), self._in_mounted_media(),
-                                True, LocationType.MOUNTED_MEDIA))
-        else:
-            result += [entry(loc.name, os.path.ismount(loc.root_path), loc.name == self._current_name,
-                             True, loc.location_type)
-                       for loc in self._mounted]
+        result = []
+        for tab in self._tabs():
+            if tab is _DRIVES_TAB:
+                # the first drive mounted, under the tab's name; none: disabled
+                result.append(entry(self._drives_tab, bool(self._mounted), self._in_mounted_media(),
+                                    LocationType.MOUNTED_MEDIA))
+            else:
+                available = (os.path.ismount(tab.root_path) if tab in self._mounted
+                             else os.path.isdir(tab.root_path))
+                result.append(entry(tab.name, available, tab is self._current, tab.location_type))
         return result
 
     @pyqtProperty("QVariantList", notify=navigationChanged)
     def breadcrumbs(self) -> list:
-        loc = self._location(self._current_name)
+        loc = self._current
         if loc is None:
             return []
         segments = [{"name": loc.name, "path": ""}]
@@ -347,7 +352,7 @@ class FileSystemViewModel(QObject):
     def selectedIsFile(self) -> bool:
         if not self._selected_path:
             return False
-        loc = self._current_location()
+        loc = self._current
         if loc is None:
             return False
         abs_path = self._resolve(loc.root_path, self._selected_path)
@@ -355,7 +360,7 @@ class FileSystemViewModel(QObject):
 
     @pyqtProperty(str, notify=navigationChanged)
     def currentLocationName(self) -> str:
-        return self._current_name
+        return self._current.name if self._current is not None else ""
 
     @pyqtProperty(bool, notify=unmountingChanged)
     def canUnmount(self) -> bool:
@@ -395,7 +400,7 @@ class FileSystemViewModel(QObject):
         self.unmountReported.emit(message)
 
     def _unmount_target(self) -> FileSystemLocation | None:
-        return self._current_location() if self._in_mounted_media() else None
+        return self._current if self._in_mounted_media() else None
 
     def _on_drive_unmounted(self, name: str) -> None:
         if name == self._unmounting_name:
@@ -411,7 +416,7 @@ class FileSystemViewModel(QObject):
         return self._in_mounted_media()
 
     def _in_mounted_media(self) -> bool:
-        loc = self._current_location()
+        loc = self._current
         return loc is not None and loc.location_type == LocationType.MOUNTED_MEDIA
 
     @pyqtProperty(bool, notify=navigationChanged)
@@ -422,12 +427,12 @@ class FileSystemViewModel(QObject):
         return self._browses_folders()
 
     def _browses_folders(self) -> bool:
-        loc = self._current_location()
+        loc = self._current
         return loc is not None and loc.browses_folders
 
     @pyqtProperty(bool, notify=navigationChanged)
     def isInGeneratedPrograms(self) -> bool:
-        loc = self._current_location()
+        loc = self._current
         return loc is not None and loc.location_type == LocationType.GENERATED
 
     @pyqtProperty(str, notify=selectionChanged)
@@ -479,21 +484,30 @@ class FileSystemViewModel(QObject):
     # Slots — Navigation
     # ------------------------------------------------------------------
 
-    @pyqtSlot(str)
-    def selectLocation(self, name: str) -> None:
-        if self._drives_tab and name == self._drives_tab:
+    @pyqtSlot(int)
+    def selectLocation(self, index: int) -> None:
+        """The location of the tab at ``index`` (locations) shown, at its root;
+        the drives' tab: the first drive, with one mounted."""
+        tabs = self._tabs()
+        if not 0 <= index < len(tabs):
+            return
+        tab = tabs[index]
+        if tab is _DRIVES_TAB:
             if not self._mounted:
                 return
-            name = self._mounted[0].name
-        if self._current_name == name and self._current_path == "":
+            tab = self._mounted[0]
+        self._show_root(tab)
+
+    def _show_root(self, loc: FileSystemLocation) -> None:
+        if self._current is loc and self._current_path == "":
             return
-        self._go_to_root(name)
+        self._go_to_root(loc)
         self.locationsChanged.emit()
 
-    def _go_to_root(self, name: str) -> None:
-        """At the root of the location ``name``, with nothing selected
-        (locationsChanged is the caller's)."""
-        self._current_name = name
+    def _go_to_root(self, loc: FileSystemLocation) -> None:
+        """At the root of ``loc``, with nothing selected (locationsChanged is
+        the caller's)."""
+        self._current = loc
         self._go_to("")
 
     def _go_to(self, path: str, selected: str = "") -> None:
@@ -512,17 +526,18 @@ class FileSystemViewModel(QObject):
         first drive (where drives are preferred) or of the location already there,
         with nothing selected."""
         self._forget_counts()
-        name = self._current_name
+        loc = self._current
         if self._prefers_mounted_media and self._mounted:
-            name = self._mounted[0].name
-        elif self._current_location() is None and self._static:
-            name = self._static[0].name
-        self._go_to_root(name)
+            loc = self._mounted[0]
+        elif loc is None and self._static:
+            loc = self._static[0]
+        if loc is not None:
+            self._go_to_root(loc)
         self.locationsChanged.emit()
 
     @pyqtSlot(str)
     def navigateInto(self, relative_path: str) -> None:
-        loc = self._current_location()
+        loc = self._current
         if loc is None:
             return
         abs_path = self._resolve(loc.root_path, relative_path)
@@ -532,7 +547,7 @@ class FileSystemViewModel(QObject):
 
     @pyqtSlot(str)
     def navigateToBreadcrumb(self, path: str) -> None:
-        loc = self._current_location()
+        loc = self._current
         if loc is None:
             return
         if path != "" and self._resolve(loc.root_path, path) is None:
@@ -545,7 +560,7 @@ class FileSystemViewModel(QObject):
 
     @pyqtSlot(str)
     def selectEntry(self, relative_path: str) -> None:
-        loc = self._current_location()
+        loc = self._current
         if loc is None:
             return
         abs_path = self._resolve(loc.root_path, relative_path)
@@ -563,7 +578,7 @@ class FileSystemViewModel(QObject):
     def openSelectedFile(self) -> None:
         if not self._selected_path:
             return
-        loc = self._current_location()
+        loc = self._current
         if loc is None or loc.location_type == LocationType.MOUNTED_MEDIA:
             return
         abs_path = self._resolve(loc.root_path, self._selected_path)
@@ -585,7 +600,7 @@ class FileSystemViewModel(QObject):
         the user has confirmed it. Nothing is deleted from mounted media."""
         if not relative_path:
             return
-        loc = self._current_location()
+        loc = self._current
         if loc is None or loc.location_type == LocationType.MOUNTED_MEDIA:
             return
         abs_path = self._resolve(loc.root_path, relative_path)
@@ -611,7 +626,7 @@ class FileSystemViewModel(QObject):
     def copySelectedToUsbStickPrograms(self) -> None:
         if not self._selected_path or self._is_copying:
             return
-        loc = self._current_location()
+        loc = self._current
         if loc is None or loc.location_type != LocationType.MOUNTED_MEDIA:
             return
         source = self._resolve(loc.root_path, self._selected_path)
@@ -671,7 +686,7 @@ class FileSystemViewModel(QObject):
         """Navigate to Generated Programs — called after a conversational export."""
         for loc in self._static:
             if loc.location_type == LocationType.GENERATED:
-                self.selectLocation(loc.name)
+                self._show_root(loc)
                 return
 
     @pyqtSlot(str)
@@ -698,14 +713,9 @@ class FileSystemViewModel(QObject):
     # Private helpers
     # ------------------------------------------------------------------
 
-    def _location(self, name: str) -> FileSystemLocation | None:
-        for loc in self._static + self._mounted:
-            if loc.name == name:
-                return loc
-        return None
-
-    def _current_location(self) -> FileSystemLocation | None:
-        return self._location(self._current_name)
+    def _tabs(self) -> list:
+        """The locations' tabs, in order: each a location, or _DRIVES_TAB."""
+        return self._static + ([_DRIVES_TAB] if self._drives_tab else self._mounted)
 
     def _resolve(self, base: str, relative: str) -> str | None:
         abs_base = os.path.abspath(base)
@@ -722,59 +732,27 @@ class FileSystemViewModel(QObject):
     def _selected_absolute_path(self) -> str | None:
         if not self._selected_path:
             return None
-        loc = self._current_location()
+        loc = self._current
         if loc is None:
             return None
         return self._resolve(loc.root_path, self._selected_path)
 
-    def _generated_json_root(self) -> str:
-        if self._json_folder_path:
-            return self._json_folder_path
-        generated = next((loc for loc in self._static if loc.location_type == LocationType.GENERATED), None)
-        if generated is None:
-            return ""
-        return os.path.join(os.path.dirname(os.path.abspath(generated.root_path)), "Conversational Json")
-
-    def _read_generated_program_json_name(self, ngc_path: str) -> str:
-        try:
-            with open(ngc_path, "r", encoding="utf-8", errors="replace") as handle:
-                for _ in range(20):
-                    line = handle.readline()
-                    if not line:
-                        break
-                    match = PROGRAM_HEADER_RE.match(line.strip())
-                    if match:
-                        return match.group("program").strip()
-        except OSError:
-            return ""
-        return ""
-
     def _selected_generated_json_path(self) -> str:
-        loc = self._current_location()
+        """The program the selected generated .ngc came from (its JSON in the
+        conversational programs' folder), or ""."""
+        loc = self._current
         if loc is None or loc.location_type != LocationType.GENERATED:
             return ""
         ngc_path = self._selected_absolute_path()
         if not ngc_path or not os.path.isfile(ngc_path) or not ngc_path.lower().endswith(".ngc"):
             return ""
-        json_name = self._read_generated_program_json_name(ngc_path)
-        if not json_name:
-            return ""
-        json_name = os.path.basename(json_name)
-        if not json_name.lower().endswith(".json"):
-            return ""
-        json_root = self._generated_json_root()
-        if not json_root:
-            return ""
-        json_path = os.path.abspath(os.path.join(json_root, json_name))
-        if os.path.commonpath([os.path.abspath(json_root), json_path]) != os.path.abspath(json_root):
-            return ""
-        return json_path if os.path.isfile(json_path) else ""
+        return program_json_of(ngc_path, self._programs_folder)
 
     def _watch_current(self) -> None:
         self._forget_listing()
         if self._dir_watcher.directories():
             self._dir_watcher.removePaths(self._dir_watcher.directories())
-        loc = self._current_location()
+        loc = self._current
         if loc is None:
             return
         target = self._resolve(loc.root_path, self._current_path)
@@ -934,7 +912,7 @@ class FileSystemViewModel(QObject):
         return raw
 
     def _build_entries(self) -> list:
-        loc = self._current_location()
+        loc = self._current
         if loc is None:
             return []
         abs_dir = self._resolve(loc.root_path, self._current_path)
@@ -1002,19 +980,24 @@ class FileSystemViewModel(QObject):
         if any(l.name == name for l in self._mounted):
             return
         # nothing counted is under it: a drive gone took its counts along
-        self._mounted.append(_drive_location(name, path))
+        drive = _drive_location(name, path)
+        self._mounted.append(drive)
         if self._prefers_mounted_media:
-            self._go_to_root(name)
+            self._go_to_root(drive)
         self.locationsChanged.emit()
 
     def _on_drive_disconnected(self, name: str, path: str) -> None:
+        # a drive is the drives repository's by its name
+        gone = [l for l in self._mounted if l.name == name]
         self._mounted = [l for l in self._mounted if l.name != name]
         self._forget_counts(under=path)
-        if self._current_name == name:
+        if self._current in gone:
             if self._prefers_mounted_media and self._mounted:
-                self._go_to_root(self._mounted[0].name)
+                self._go_to_root(self._mounted[0])
             elif self._static:
-                self._go_to_root(self._static[0].name)
+                self._go_to_root(self._static[0])
+            else:
+                self._current = None
         self.locationsChanged.emit()
 
     def _on_copy_progress(self, p: float) -> None:
@@ -1030,7 +1013,7 @@ class FileSystemViewModel(QObject):
             (l for l in self._static if l.location_type == LocationType.USB_STICK), None
         )
         if dest_loc:
-            self._current_name = dest_loc.name
+            self._current = dest_loc
             self._go_to("", selected=os.path.basename(dest_path))
             self.locationsChanged.emit()
         self.copyCompleted.emit(dest_path)

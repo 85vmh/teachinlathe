@@ -32,6 +32,9 @@ class FakeIni:
         self.default_jog_velocity = default
         self.max_jog_velocity = maximum
 
+    def internal_config_file(self, name):
+        return f"{self.config_dir}/{name}"
+
 
 @pytest.fixture(scope="session")
 def qt_app():

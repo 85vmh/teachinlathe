@@ -1,13 +1,32 @@
 from dataclasses import dataclass
-from enum import Enum
+from enum import Enum, auto
 
 
 class LocationType(Enum):
-    GENERATED = "generated"
-    USB_STICK = "usb_stick"
-    SYNCTHING = "syncthing"
-    HOME = "home"
-    MOUNTED_MEDIA = "mounted_media"
+    GENERATED = auto()
+    USB_STICK = auto()
+    SYNCTHING = auto()
+    HOME = auto()
+    MOUNTED_MEDIA = auto()
+
+
+#: The image a location's tab shows, by its type (ui/common/images).
+LOCATION_ICONS = {
+    LocationType.GENERATED: "generated_programs_folder.svg",
+    LocationType.USB_STICK: "usb-stick-folder.svg",
+    LocationType.MOUNTED_MEDIA: "usb-stick-folder.svg",
+    LocationType.SYNCTHING: "syncthing-folder.svg",
+    LocationType.HOME: "home_folder.svg",
+}
+
+# The locations' names, as their tabs show them.
+GENERATED_PROGRAMS = "Generated Programs"
+USB_STICK_PROGRAMS = "USB Stick Programs"
+SYNCTHING_PROGRAMS = "SyncThing Programs"
+SYNCTHING_DRAWINGS = "SyncThing"
+HOME = "Home"
+#: The tab of the drives mounted, shown as one (FileSystemViewModel's drives_tab).
+USB_STICK = "USB Stick"
 
 
 @dataclass

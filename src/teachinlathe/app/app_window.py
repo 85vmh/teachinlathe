@@ -109,7 +109,6 @@ class AppWindow(QObject):
         from teachinlathe.core.ini_repository import ini_repository
         from teachinlathe.core.settings_repository import settings_repository
         from teachinlathe.diagnostics.logic.quick_frames import QuickFrameTimer
-        from teachinlathe.diagnostics.model import export
         from teachinlathe.diagnostics.model.modes import ProfilingMode
         from teachinlathe.programs.model.backplot_lifecycle import (DIAGNOSTICS_NAME, GAUGE_UNITS,
                                                                     TRAIL_LIMIT_STATE)
@@ -120,7 +119,7 @@ class AppWindow(QObject):
         diagnostics = self.application.diagnostics
         self.diagnosticsViewModel = DiagnosticsViewModel(
             diagnostics, settings_repository(),
-            os.path.join(ini_repository().config_dir, export.DIRECTORY), self)
+            ini_repository().diagnostics_dir, self)
         register_qml_types()
 
         # what the diagnostics read of the machine's backplot, as each bucket closes

@@ -1,4 +1,4 @@
-"""The workholdings, as a JSON file next to the machine's INI:
+"""The workholdings, as a JSON file in [TeachInLathe] INTERNAL_CONFIGS:
 
     {"current_id": 0,
      "workholdings": [{"id": 0, "name": "Spindle Nose", "max_rpm": 3000,
@@ -29,7 +29,7 @@ def _from_dict(data: dict) -> Workholding:
                        stop_angle=None if angle is None else float(angle),
                        orient_on_stop=bool(data.get("orient_on_stop", False)))
 
-FILE_NAME = "teachinlathe_workholdings.json"
+FILE_NAME = "workholdings.json"
 
 
 class WorkholdingsFile:
@@ -55,6 +55,8 @@ class WorkholdingsFile:
             return None
 
     def save(self, workholdings: Workholdings) -> None:
+        if not self._path:
+            return   # no INI (a test): kept nowhere
         data = {"current_id": workholdings.current_id,
                 "workholdings": [asdict(w) for w in workholdings.items]}
         tmp = self._path + ".tmp"

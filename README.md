@@ -23,11 +23,30 @@ LinuxCNC starts the panel from the INI file:
 [DISPLAY]
 DISPLAY = teachinlathe
 PROGRAM_PREFIX = /path/to/programs
+
+[TeachInLathe]
+# The conversational programs, one JSON file each - the only copy of each program.
+CONVERSATIONAL_PROGRAMS = ~/TeachInLathe/Conversational Programs
+# The G-code (.ngc) generated from the conversational programs.
+GENERATED_PROGRAMS = ~/TeachInLathe/Generated Programs
+# The .ngc files copied from a USB stick: nothing runs from the stick itself.
+USB_STICK_IMPORTED = ~/TeachInLathe/USB Stick Imported
+# The folder SyncThing keeps in sync with the other machines: programs in
+# NgcFiles, DXF drawings in DxfFiles (both made at start-up).
+SYNCTHING = ~/Sync
+# Where the diagnostics are exported to.
+DIAGNOSTICS = ~/TeachInLathe/Diagnostics
+# The log (teachinlathe.log, a new one each start) and the crash log.
+LOGS = ~/TeachInLathe/Logs
+# What the panel keeps between starts: settings, operation defaults,
+# workholdings, the tool library's holders and cutting tools, numpad values.
+INTERNAL_CONFIGS = ~/TeachInLathe/InternalConfigs
 ```
 
-Conversational output (`Conversational Gcode`, `Conversational Json`) lives
-under `PROGRAM_PREFIX`. DXF drawings are imported from a USB stick or from the
-SyncThing folder (`~/Sync`); none is kept.
+Every key of `[TeachInLathe]` is required, an absolute path (`~` allowed): the
+panel does not start without them, and says on the console which are missing.
+A folder that is not there is made at start-up. DXF drawings are imported from
+a USB stick or from the SyncThing folder; none is kept.
 
 ## Run from a checkout
 

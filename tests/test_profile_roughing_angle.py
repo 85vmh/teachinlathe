@@ -90,7 +90,7 @@ def test_an_edit_without_the_angle_leaves_it():
 
 
 def test_the_angle_edited_in_a_program_is_there_when_it_is_opened_again(tmp_path):
-    use_case = ConversationalUseCase(programs_dir=str(tmp_path), ini=SimpleNamespace())
+    use_case = ConversationalUseCase(programs_dir=str(tmp_path), ini=SimpleNamespace(internal_config_file=lambda name: ""))
     program = make_new_program(str(tmp_path))
     program.operations = [Operation.from_dict({**make_default_operation("profileRoughing").to_dict(), "order": 1})]
 

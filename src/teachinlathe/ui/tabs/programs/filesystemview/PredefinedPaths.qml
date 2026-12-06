@@ -31,22 +31,6 @@ Card {
         return at > 0 ? name.substring(0, at) + "\n" + name.substring(at + 1) : name
     }
 
-    function iconForLocation(locationType) {
-        if (locationType === "generated") {
-            return Images.url("generated_programs_folder.svg")
-        }
-        if (locationType === "usb_stick" || locationType === "mounted_media") {
-            return Images.url("usb-stick-folder.svg")
-        }
-        if (locationType === "syncthing") {
-            return Images.url("syncthing-folder.svg")
-        }
-        if (locationType === "home") {
-            return Images.url("home_folder.svg")
-        }
-        return Images.url("folder-icon.svg")
-    }
-
     ColumnLayout {
         anchors.fill: parent
         anchors.margins: Theme.cardInset
@@ -91,7 +75,7 @@ Card {
                                 sourceSize.width: 64
                                 sourceSize.height: 64
                                 anchors.verticalCenter: parent.verticalCenter
-                                source: root.iconForLocation(modelData.type)
+                                source: Images.url(modelData.icon)
                                 fillMode: Image.PreserveAspectFit
                                 smooth: true
                                 mipmap: true
@@ -116,7 +100,7 @@ Card {
                             anchors.fill: parent
                             hoverEnabled: true
                             enabled: modelData.isAvailable
-                            onClicked: root.viewModel.selectLocation(modelData.name)
+                            onClicked: root.viewModel.selectLocation(index)
                         }
                     }
 
