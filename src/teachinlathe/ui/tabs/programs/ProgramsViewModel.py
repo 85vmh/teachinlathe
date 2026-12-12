@@ -80,6 +80,8 @@ class ProgramsViewModel(QObject):
     gremlinClearRequested = pyqtSignal()
     gremlinFitRequested = pyqtSignal()
     headerStateChanged = pyqtSignal()
+    #: the machine's cycle-start LED went on or off (cycleStartLit)
+    cycleStartLitChanged = pyqtSignal()
     # Edit, on a generated program: the conversational program behind it.
     editConversationalProgramRequested = pyqtSignal(str)
     previewFileChanged = pyqtSignal()
@@ -138,6 +140,7 @@ class ProgramsViewModel(QObject):
         self._actions.stateChanged.connect(self._on_running_state_changed)
         self._actions.abortTriggered.connect(self._on_abort_triggered)
         self._actions.cycleStartObserved.connect(self._on_cycle_start_observed)
+        self._actions.cycleStartLedChanged.connect(self.cycleStartLitChanged)
         # The code views grey out the M1 stops while Break on M1 is off, and
         # the "/" blocks while Skip "/" Blocks is on.
         self._actions.optionalStopAction.checkedChanged.connect(self._bridge.setOptionalStop)
@@ -502,13 +505,6 @@ class ProgramsViewModel(QObject):
         return bool(self.currentFilePath and os.path.isfile(self.currentFilePath))
 
     @pyqtSlot()
-    def triggerCycleStart(self):
-        if self._program_completed:
-            self._run_completed_program_again()
-            return
-        self._actions.triggerStart()
-
-    @pyqtSlot()
     def triggerCycleAbort(self):
         if self._program_completed:
             return
@@ -531,11 +527,6 @@ class ProgramsViewModel(QObject):
         if completed and not self._program_completed_name:
             self._set_program_completed_name(os.path.basename(self.currentFilePath or '') or 'Program')
         self._set_program_completed_state(completed)
-
-    def _run_completed_program_again(self):
-        """Cycle Start on the screen: nothing else starts the program."""
-        self._show_completed_program_running()
-        self._actions.triggerStart()
 
     def _show_completed_program_running(self):
         self._set_program_completed_state(False)
@@ -723,17 +714,6 @@ class ProgramsViewModel(QObject):
         elif self._screen_index != Screen.FileSystem:
             left_actions.append({"id": "back", "text": "← Back to FileSystem", "enabled": True})
             title = f'Loaded Program [{os.path.basename(self.currentFilePath or "") or "No file loaded"}]'
-            # Cycle Start lives up here until the program is going; from then
-            # on the view is full screen and Feed Hold / Resume and Cycle
-            # Abort sit under the backplot. It lights with the machine's
-            # cycle-start LED, so it blinks when the machine wants it pressed.
-            if not self._actions.isActive:
-                right_actions.append({
-                    "id": "cycle_start",
-                    "text": "Cycle Start",
-                    "enabled": bool(self._actions.startAction.enabled),
-                    "active": bool(self._actions.cycleStartLedActive),
-                })
         else:
             if self._file_system.isInGeneratedPrograms:
                 left_actions.append({
@@ -762,8 +742,6 @@ class ProgramsViewModel(QObject):
                 self.exitRunFullScreenRequested.emit()
             else:
                 self.showFilesScreen()
-        elif action_id == "cycle_start":
-            self.triggerCycleStart()
         elif action_id == "load_program":
             self._file_system.openSelectedFile()
         elif action_id == "edit_program":
@@ -774,6 +752,21 @@ class ProgramsViewModel(QObject):
             self._actions.setOptionalStopEnabled(not self._actions.optionalStopAction.checked)
         elif action_id == "toggle_block_delete":
             self._actions.setBlockDeleteEnabled(not self._actions.blockDeleteAction.checked)
+
+    @pyqtProperty(bool, notify=headerStateChanged)
+    def cycleStartPrompted(self):
+        """The program loaded and the machine ready to start it with its Cycle
+        Start button, which nothing on the screen stands in for: the screen
+        says to press it, till the program is going or the screen is left."""
+        return bool(self._screen_index == Screen.ProgramLoaded
+                    and not self._actions.isActive
+                    and self._actions.startAction.enabled)
+
+    @pyqtProperty(bool, notify=cycleStartLitChanged)
+    def cycleStartLit(self):
+        """The machine's cycle-start LED: it blinks when the machine wants
+        Cycle Start pressed."""
+        return bool(self._actions.cycleStartLedActive)
 
     @pyqtProperty(bool, notify=headerStateChanged)
     def simulateAvailable(self):

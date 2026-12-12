@@ -219,6 +219,13 @@ Item {
         function onGremlinFitRequested() { root.withPlot(function(plot) { plot.fitToWindow() }) }
     }
 
+    // The program loaded, waiting for the machine's Cycle Start button: what
+    // to press, till the program is going or the screen is left.
+    CycleStartPrompt {
+        visible: root.visible && root.shown && !root.simulation && root.viewModel.cycleStartPrompted
+        lit: root.viewModel.cycleStartLit
+    }
+
     // Over the code, not the backplot: what the machine does stays in sight.
     ToolChangeDialog {
         area: root.codeArea

@@ -1,7 +1,7 @@
 import logging
 
 import linuxcnc
-from PyQt6.QtCore import QObject, pyqtProperty, pyqtSignal, pyqtSlot
+from PyQt6.QtCore import QObject, QTimer, pyqtProperty, pyqtSignal, pyqtSlot
 
 from teachinlathe.core.command_repository import command_repository, issue_mdi
 from teachinlathe.core.program_repository import program_repository
@@ -75,10 +75,18 @@ class ProgramButtonState(QObject):
             self.tooltipChanged.emit(tooltip)
 
 
+#: How often the cycle-start LED pin is read, ms: its patterns are 100 ms
+#: pulses (program_state's double blink), which the pins' 100 ms polling, on a
+#: busy GUI thread, missed or ran together.
+CYCLE_START_LED_POLL_MS = 20
+
+
 class ProgramsActionSource(QObject):
     stateChanged = pyqtSignal()
     abortTriggered = pyqtSignal()
     cycleStartObserved = pyqtSignal()
+    #: The machine's cycle-start LED went on or off (cycleStartLedActive).
+    cycleStartLedChanged = pyqtSignal()
 
     def __init__(self, runtime_store, parent=None):
         super().__init__(parent)
@@ -115,7 +123,7 @@ class ProgramsActionSource(QObject):
         AUTO - not an MDI command."""
         return self._is_program_active
 
-    @pyqtProperty(bool, notify=stateChanged)
+    @pyqtProperty(bool, notify=cycleStartLedChanged)
     def cycleStartLedActive(self):
         return self._cycle_start_led_active
 
@@ -185,9 +193,15 @@ class ProgramsActionSource(QObject):
             component = TeachInLatheComponent()
             pin = component.comp.getPin(TeachInLatheComponent.PinCycleStartLed)
             self._cycle_start_led_active = bool(pin.value)
-            component.comp.addListener(TeachInLatheComponent.PinCycleStartLed, self._on_cycle_start_led_changed)
         except Exception:
             self._cycle_start_led_active = False
+            return
+        # read on a timer of its own, faster than the other pins: the LED's
+        # pattern is shown as the machine's button shows it
+        self._led_timer = QTimer(self)
+        self._led_timer.setInterval(CYCLE_START_LED_POLL_MS)
+        self._led_timer.timeout.connect(lambda: self._on_cycle_start_led_changed(pin.value))
+        self._led_timer.start()
 
     def _on_cycle_start_led_changed(self, value):
         active = bool(value)
@@ -196,7 +210,7 @@ class ProgramsActionSource(QObject):
         self._cycle_start_led_active = active
         if active:
             self.cycleStartObserved.emit()
-        self.stateChanged.emit()
+        self.cycleStartLedChanged.emit()
 
     def refresh(self):
         snapshot = self._runtime_store.poll()

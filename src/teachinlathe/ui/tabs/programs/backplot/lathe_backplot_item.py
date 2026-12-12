@@ -1475,15 +1475,31 @@ class LatheBackplotCanon(_HostBase):
         cut is shown even when nothing else moves after it."""
         now = time.monotonic()
         held = getattr(self, "_material_held", None)
+        trail_at = self._trail_at()
         if held is not None and now - held[0] < STOCK_REFRESH_S:
-            if not getattr(self, "_stock_refresh_pending", False):
+            # A frame later only when the trail has points the part read last
+            # has not been cut by: with none - the machine still, a run paused
+            # - there is no last cut to show, and asking for one anyway drew
+            # the plot five times a second for ever (each frame's second read
+            # asked for the next frame).
+            if trail_at != held[2] and not getattr(self, "_stock_refresh_pending", False):
                 self._stock_refresh_pending = True
                 QTimer.singleShot(max(1, int((held[0] + STOCK_REFRESH_S - now) * 1000)),
                                   self._refresh_stock)
             return held[1]
         left = self.source.material_left(ctx, self)
-        self._material_held = (now, left)
+        self._material_held = (now, left, trail_at)
         return left
+
+    def _trail_at(self):
+        """Where the trail is: its length, its generation and the points a
+        full logger dropped - a full one stays the same length as it goes
+        on. None when the trail does not say, which counts as moved on."""
+        trail = self.logger
+        npts = getattr(trail, "npts", None)
+        if npts is None:
+            return object()
+        return (npts, getattr(trail, "generation", None), getattr(trail, "dropped", None))
 
     def _refresh_stock(self):
         self._stock_refresh_pending = False

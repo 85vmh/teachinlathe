@@ -1,4 +1,5 @@
 module tabs.programs.program_loaded
+CycleStartPrompt 1.0 CycleStartPrompt.qml
 ProgramBottomActionBar 1.0 ProgramBottomActionBar.qml
 ProgramPromptDialog 1.0 ProgramPromptDialog.qml
 RunActionButton 1.0 RunActionButton.qml

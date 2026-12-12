@@ -101,7 +101,14 @@ def cut(part: Part, points: Sequence[Point], tool: Optional[ToolShape], sync: Op
 
 
 def _turned_cut(shape, swept):
-    return _difference(shape, swept) if swept.intersects(shape) else shape
+    """``shape`` less ``swept``; ``shape`` itself when that takes nothing off.
+    A tool resting on the face it has just cut - a paused run, the last
+    segment read again - touches it: intersects, and the difference is a new
+    geometry with the same area, which would count as a cut every time."""
+    if not swept.intersects(shape):
+        return shape
+    after = _difference(shape, swept)
+    return shape if shape.area - after.area < MIN_AREA else after
 
 
 def _thread_cut(part: Part, points: Sequence[Point], tool: ToolShape, sync: SpindleSync) -> Part:
