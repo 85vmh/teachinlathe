@@ -7,9 +7,11 @@ save, so leaving the screen any other way leaves the library as it was.
 
 The front and back angles are kept coupled through the insert's corner (see
 `tooling.tool_angles`): on orientations 1-4 setting one sets the other, and
-changing the insert keeps the front angle and recomputes the back. On 6 and
-8 the two are fixed, equal, by the corner alone - so arriving at a corner
-orientation from one of those starts again from the default clearance.
+changing the insert keeps the front angle and recomputes the back. On 6, 7
+and 8 the two are fixed, equal, by the corner alone - so arriving at a corner
+orientation from one of those starts again from the default clearance. 7 -
+the tip toward -Z, the bar along Z - is for recesses in the face, which no
+operation cuts yet (tool_fit).
 
 A round insert has no corner and no direction, so the only orientation it
 takes is 9; leaving it for a cornered insert goes back to orientation 2.
@@ -27,7 +29,7 @@ from teachinlathe.tooling.model.data_types import SpindleDirection, TurningTool
 from teachinlathe.ui.tabs.tool_library.TurningToolView import TurningToolView
 
 #: Orientations a turning tool can be set to, in the order the picker shows.
-TURNING_ORIENTATIONS = [2, 6, 1, 3, 8, 4]
+TURNING_ORIENTATIONS = [2, 6, 1, 3, 8, 4, 7]
 
 #: The one orientation a round insert takes: centred, no direction.
 ROUND_ORIENTATIONS = [9]
@@ -145,7 +147,7 @@ class TurningToolEditorViewModel(TurningToolView):
 
     @pyqtProperty(bool, notify=edited)
     def anglesEditable(self):
-        """False on 6 and 8, where the corner alone sets both angles."""
+        """False on 6, 7 and 8, where the corner alone sets both angles."""
         return not (self._corner is not None
                     and tool_angles.is_symmetric(self._tool.orientation))
 
@@ -178,7 +180,7 @@ class TurningToolEditorViewModel(TurningToolView):
         coming_from_fixed = not self.anglesEditable or self.isRound
         self._tool.orientation = orientation
         if coming_from_fixed:
-            # The equal angles of 6 and 8 mean nothing in a corner.
+            # The equal angles of 6, 7 and 8 mean nothing in a corner.
             self._tool.front_angle = self._default_front()
         self._recouple()
 

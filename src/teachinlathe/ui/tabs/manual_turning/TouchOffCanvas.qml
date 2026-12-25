@@ -75,16 +75,21 @@ Rectangle {
     readonly property bool isIdBlade: isBlade && toolView.orientation === 8
     // a trepanning blade: at 5 or 7, along Z (ToolKind.TREPANNING_BLADE)
     readonly property bool isTrepanning: isBlade && (toolView.orientation === 5 || toolView.orientation === 7)
+    // a turning tool or boring bar held for a face's recesses: at 7, its
+    // tip toward -Z, its bar along Z (tool_fit.FACE_ORIENTATION)
+    readonly property bool isFaceInsert: (isTurning || isBoring) && toolView.orientation === 7
+    // into the face, on a diameter of it: a trepanning blade, a face insert
+    readonly property bool inFace: isTrepanning || isFaceInsert
     // a parting or grooving blade: its Z0 point chosen in Z
     readonly property bool choosesZPoint: isBlade && !isTrepanning
     readonly property bool isDrill: toolType === "drilling" && hasView
     readonly property bool isReamer: toolType === "reaming" && hasView
     readonly property bool isTap: toolType === "tapping" && hasView
-    readonly property bool asOd: isTurning || isOdThreading || (choosesZPoint && !isIdBlade)
-    readonly property bool asId: isBoring || isIdThreading || isIdBlade
+    readonly property bool asOd: (isTurning && !isFaceInsert) || isOdThreading || (choosesZPoint && !isIdBlade)
+    readonly property bool asId: (isBoring && !isFaceInsert) || isIdThreading || isIdBlade
     readonly property bool isAxial: isDrill || isReamer || isTap
-    // on a plain bar: an axial tool, a trepanning blade
-    readonly property bool asBar: isAxial || isTrepanning
+    // on a plain bar: an axial tool, a tool into the face
+    readonly property bool asBar: isAxial || inFace
     readonly property bool showsTool: asOd || asId || asBar
     readonly property bool inZ: axis === "z"
     // a blade's point is chosen on the canvas: a parting or grooving
@@ -99,12 +104,12 @@ Rectangle {
     readonly property real turnedLength: stockLength / 2
     // ID: the tube's bore
     readonly property real boreDiameter: 0.7 * stockDiameter
-    // a trepanning blade: the diameter its middle is on
+    // a tool into the face: the diameter its tip is on
     readonly property real trepanningDiameter: 2 / 3 * stockDiameter
     // Z: the diameter the tool's tip is on - a little under the turned
     // diameter, on the tube's wall a little over the bore, on the axis
     readonly property real zTipDiameter: isAxial ? 0
-                                       : isTrepanning ? trepanningDiameter
+                                       : inFace ? trepanningDiameter
                                        : asId ? boreDiameter + 0.3 * (stockDiameter - boreDiameter)
                                        : 0.85 * turnedDiameter
 
@@ -121,8 +126,8 @@ Rectangle {
     // line runs past the arrow and the tip
     readonly property real zLineOffset: 50
     readonly property real zArrowAbove: 24
-    // - a trepanning blade's at the middle of its cutting end
-    readonly property real zArrowFromTip: isTrepanning ? 0 : asId ? zArrowAbove : -zArrowAbove
+    // - a tool into the face's at its tip, the middle of a blade's cutting end
+    readonly property real zArrowFromTip: inFace ? 0 : asId ? zArrowAbove : -zArrowAbove
     readonly property real zLineOvershoot: 12
     // an insert or blade's biggest dimension; an axial tool's diameter and
     // how far of it is kept in view
@@ -194,7 +199,7 @@ Rectangle {
     readonly property real zLineAt: zLineOffset + (choosesZPoint ? bladeChosen.x - zContact.x : 0)
     // its tip: px in front of the face, and the diameter it is on
     readonly property real tipOffset: inZ ? zLineOffset - zContact.x : diameterTipOffset
-    readonly property real tipDiameter: inZ ? zTipDiameter : isTrepanning ? trepanningDiameter
+    readonly property real tipDiameter: inZ ? zTipDiameter : inFace ? trepanningDiameter
                                                            : asId ? boreDiameter : turnedDiameter
 
     // ── An axial tool ────────────────────────────────────────────────────
@@ -299,9 +304,11 @@ Rectangle {
                     return [{ axis: "x", from: 0, to: 2 * root.diameterTipOffset / root.scale, z: 0,
                               offset: root.diameterArrowOffset, noFromExtension: true,
                               extensionPast: root.diameterTipOffset - root.diameterArrowOffset, color: c }]
-                // a trepanning blade's: to its corner chosen; the bore, its
-                // arrows outside its lines; the turned diameter
+                // a trepanning blade's: to its corner chosen; a face insert's
+                // to its tip; the bore, its arrows outside its lines; the
+                // turned diameter
                 var d = root.isTrepanning ? root.trepanningDiameter + 2 * root.bladeChosen.y / root.scale
+                      : root.isFaceInsert ? root.trepanningDiameter
                       : root.asId ? root.boreDiameter : root.turnedDiameter
                 return [{ axis: "x", from: -d, to: d, z: 0, offset: root.diameterArrowOffset,
                           arrowsOutside: root.asId, extensionPast: root.diameterExtensionPast, color: c }]

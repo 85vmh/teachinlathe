@@ -11,6 +11,10 @@ insert's corner make up the straight angle: ``front + corner + back = 180``.
 * orientations 6 and 8 point the tip along X, so the tool sits square and
   the two are equal - neither is a choice: a 35 degree VBMT has 72.5 either
   side.
+* orientation 7 points the tip along -Z, the body behind it along +Z - a
+  bar going into the face, for recesses in it. It sits square too, the two
+  equal, measured from the X axis instead: from the X- half for the front,
+  the X+ half for the back.
 
 Directions here are as the orientation pictures draw them
 (``images/lathe_control_point_N.png``): +Z to the right, +X up, angles
@@ -56,17 +60,19 @@ def _frame(orientation: int) -> Optional[Frame]:
             return Frame(front_ray=_LEFT, back_ray=_RIGHT, body_side=_DOWN)
         case 8:
             return Frame(front_ray=_LEFT, back_ray=_RIGHT, body_side=_UP)
+        case 7:
+            return Frame(front_ray=_DOWN, back_ray=_UP, body_side=_RIGHT)
     return None
 
 
 def is_symmetric(orientation: int) -> bool:
-    """Whether the orientation fixes both angles equal (6 and 8)."""
-    return orientation in (6, 8)
+    """Whether the orientation fixes both angles equal (6, 7 and 8)."""
+    return orientation in (6, 7, 8)
 
 
 def symmetric_angle(corner: Optional[float]) -> Optional[float]:
-    """Front and back angle of a tool held square on X: half of what the
-    corner leaves of 180 degrees."""
+    """Front and back angle of a tool held square - on X, or on Z at 7: half
+    of what the corner leaves of 180 degrees."""
     return None if corner is None else max(0.0, (SPAN - corner) / 2.0)
 
 
@@ -86,7 +92,7 @@ def complementary_angle(other: float, corner: Optional[float],
                         orientation: int) -> Optional[float]:
     """The back angle for a front angle, or the front for a back - the
     relation is the same both ways. None when they are not coupled: a round
-    insert has no corner, and orientations 5, 7 and 9 have no span."""
+    insert has no corner, and orientations 5 and 9 have no span."""
     limit = max_angle(corner, orientation)
     if limit is None:
         return None

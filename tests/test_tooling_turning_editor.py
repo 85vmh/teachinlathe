@@ -56,17 +56,17 @@ def test_angles_are_clamped_to_what_fits():
 
 def test_round_inserts_and_undirected_orientations_are_not_coupled():
     assert tool_angles.complementary_angle(5, None, 2) is None
-    for orientation in (5, 7, 9):
+    for orientation in (5, 9):
         assert tool_angles.complementary_angle(5, 80, orientation) is None
         assert tool_angles.insert_rotation(orientation, 5, 5, 0) == 0
 
 
 @pytest.mark.parametrize("orientation, tip", [
-    (1, 45), (2, 135), (3, 225), (4, 315), (6, 90), (8, 270),
+    (1, 45), (2, 135), (3, 225), (4, 315), (6, 90), (8, 270), (7, 180),
 ])
 def test_an_80_degree_insert_points_where_the_picture_does(orientation, tip):
     """With 5 at the back an 80 degree corner puts the tip on the diagonal the
-    orientation picture shows; held square, for 6 and 8, on the axis."""
+    orientation picture shows; held square, for 6, 7 and 8, on the axis."""
     front, back = (95, 5) if orientation <= 4 else (50, 50)
     assert tool_angles.insert_rotation(orientation, front, back, 0) == pytest.approx(tip)
 
@@ -175,7 +175,7 @@ def test_inconsistent_stored_angles_are_fixed_on_open(qt_app):
 
 def test_only_turning_orientations_are_taken(qt_app):
     editor = _editor()
-    editor.setOrientation(7)
+    editor.setOrientation(5)
     assert editor.orientation == 2
     assert editor.allowedOrientations == TURNING_ORIENTATIONS
 

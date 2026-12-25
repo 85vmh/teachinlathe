@@ -19,6 +19,12 @@ from teachinlathe.tooling.model.data_types import BladeTool, CuttingTool, ToolKi
 #: How a groove's tool is held - neutral - for an OD groove and an ID one.
 NEUTRAL_ORIENTATION = {ProfilingType.OD: 6, ProfilingType.ID: 8}
 
+#: A turning tool or boring bar held with its tip toward -Z, its bar along
+#: Z: for recesses in a face (a big pulley's lightening, a face undercut).
+#: No operation cuts those yet, and along Z its back edge would dig into
+#: what it has cut - so it fits none.
+FACE_ORIENTATION = 7
+
 
 def _is_id(profiling_type) -> bool:
     return ProfilingType(getattr(profiling_type, "value", profiling_type) or "od") is ProfilingType.ID
@@ -91,6 +97,8 @@ def _bidirectional_fits(program, op, tool) -> bool:
 def fits(program: Program, op, tool: CuttingTool) -> bool:
     """Whether operation ``op`` of ``program`` can cut with ``tool``."""
     if tool is None:
+        return False
+    if isinstance(tool, TurningTool) and int(tool.orientation) == FACE_ORIENTATION:
         return False
     if isinstance(op, GrooveBidirectional):
         return _bidirectional_fits(program, op, tool)
