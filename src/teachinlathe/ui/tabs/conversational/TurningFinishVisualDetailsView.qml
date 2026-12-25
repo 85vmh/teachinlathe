@@ -155,7 +155,41 @@ Item {
                     clip: true
                     boundsBehavior: Flickable.StopAtBounds
                     ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
-                    readonly property var cards: [stockBox, passesBox, directionBox, clearanceBox, p1Box, undercutCheck, undercutBox]
+                    readonly property var cards: [stockBox, passesBox, directionBox, clearanceBox, p1Box, undercutBox]
+                    // view state: the undercut card was just checked, and is
+                    // to be scrolled into view once it has grown
+                    property bool revealUndercut: false
+                    // view state: where the list was scrolled to as the
+                    // undercut card was unchecked - it slides from there to
+                    // its new end once the card has shrunk; -1 none
+                    property real collapseFrom: -1
+                    // back from ``from`` - past the end now the content is
+                    // shorter - to as far as it now goes
+                    function settle(from) {
+                        var end = Math.max(0, contentHeight - height)
+                        if (from <= end) return
+                        contentY = from
+                        revealAnimation.to = end
+                        revealAnimation.restart()
+                    }
+                    // scrolled, as little as it takes, so all of ``card`` shows
+                    function reveal(card) {
+                        var top = card.y, bottom = card.y + card.height
+                        var target = contentY
+                        if (bottom > contentY + height) target = bottom - height
+                        if (top < target) target = top
+                        target = Math.max(0, Math.min(target, contentHeight - height))
+                        if (target === contentY) return
+                        revealAnimation.to = target
+                        revealAnimation.restart()
+                    }
+                    NumberAnimation {
+                        id: revealAnimation
+                        target: fieldsScroll
+                        property: "contentY"
+                        duration: 250
+                        easing.type: Easing.OutCubic
+                    }
                     function cardAtContentY(position) {
                         for (var i = 0; i < cards.length; i++) {
                             var card = cards[i]
@@ -219,20 +253,29 @@ Item {
                                 root.editor.edit(axis === "x" ? { p1_x: value } : { p1_z: value })
                             }
                         }
-                        ModelCheckBox {
-                            id: undercutCheck
-                            visible: root.editor.undercutAvailable
-                            Layout.alignment: Qt.AlignRight
-                            text: "Add DIN509 Undercut"
-                            checked: root.addUndercut
-                            font.pixelSize: Theme.fontBody
-                            onToggledTo: function(on) { root.editor.edit({ add_undercut: on }) }
-                        }
                         TurningUndercutBox {
                             id: undercutBox
-                            visible: undercutCheck.visible && root.addUndercut
+                            visible: root.editor.undercutAvailable
                             Layout.alignment: Qt.AlignRight
+                            added: root.addUndercut
                             radius: root.undercutRadius; depth: root.undercutDepth; length: root.undercutLength
+                            onAddedEdited: function(on) {
+                                fieldsScroll.revealUndercut = on
+                                fieldsScroll.collapseFrom = on ? -1 : fieldsScroll.contentY
+                                root.editor.edit({ add_undercut: on })
+                            }
+                            // grown by the check: into view; shrunk by the
+                            // uncheck: slid back to the list's new end
+                            onHeightChanged: {
+                                if (fieldsScroll.revealUndercut && added) {
+                                    fieldsScroll.revealUndercut = false
+                                    Qt.callLater(fieldsScroll.reveal, undercutBox)
+                                } else if (fieldsScroll.collapseFrom >= 0 && !added) {
+                                    var from = fieldsScroll.collapseFrom
+                                    fieldsScroll.collapseFrom = -1
+                                    Qt.callLater(fieldsScroll.settle, from)
+                                }
+                            }
                             onOpenNumPadRequested: function(field) { root.openNumPadRequested(field) }
                             onFieldEdited: function(field, value) { root.editUndercut(field, value) }
                         }
