@@ -109,10 +109,13 @@ def test_first_pass_does_not_exceed_requested_first_depth():
 
 
 def test_trajectory_length_remains_constant_after_z_offset():
+    """As G76: every pass as long, the deepest ending at Z End exactly."""
     passes = _plan(zStart=2.0, zEnd=-14.0, infeedAngleDegrees=29.5)
 
+    length = 16.0 - math.tan(math.radians(29.5)) * 1.0
     for thread_pass in passes:
-        assert abs(thread_pass.zEnd - thread_pass.zStart) == pytest.approx(16.0)
+        assert abs(thread_pass.zEnd - thread_pass.zStart) == pytest.approx(length)
+    assert passes[-1].zEnd == pytest.approx(-14.0)
 
 
 @pytest.mark.parametrize(

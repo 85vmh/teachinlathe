@@ -24,12 +24,9 @@ from teachinlathe.conversational.logic.program_tools import Scope as ProgramTool
 from teachinlathe.conversational.logic.program_tools import ToolStatus
 from teachinlathe.conversational.model import profile_editing
 from teachinlathe.conversational.model.data_types import (
-    DIAGONAL_ANGLE_RANGE, MAX_PASSES_COUNT, InspectPosition, PredefinedPosition, ProfilingType, ThreadForm,
-    ToolClearance)
-
-# Thread depth over pitch, per side, for a 60° thread.
-EXTERNAL_THREAD_HEIGHT_FACTOR = 0.61344
-INTERNAL_THREAD_HEIGHT_FACTOR = 0.54127
+    DIAGONAL_ANGLE_RANGE, MAX_PASSES_COUNT, InspectPosition, PredefinedPosition, ProfilingType, TaperLength,
+    ThreadForm, ThreadInfeed, ToolClearance)
+from teachinlathe.conversational.gcode.g33_threading_pass_planner import roughing_pass_count
 
 EMPTY_PREVIEW = {"profile": [], "offset": [], "feeds": [], "rapids": []}
 
@@ -118,6 +115,56 @@ class PauseToInspect(QObject):
         return cls._with_position(payload, lambda value: cls._INSPECT[int(value)])
 
 
+class ThreadCut(QObject):
+    """How a G33 thread is cut, as its editor's cards have it
+    (``ThreadCut.ConstantDepth``, ``ThreadCut.Turns``): the operation a G33
+    editor shows has its infeed and its tapers' modes these (for_qml), and
+    what it saves has them the domain's ThreadInfeed and TaperLength again
+    (from_qml)."""
+
+    @pyqtEnum
+    class Infeed(Enum):
+        ConstantArea = 0
+        ConstantDepth = 1
+
+    @pyqtEnum
+    class Taper(Enum):
+        NoTaper = 0
+        Turns = 1
+        Angle = 2
+
+    _INFEEDS = {ThreadInfeed.CONSTANT_AREA: Infeed.ConstantArea, ThreadInfeed.CONSTANT_DEPTH: Infeed.ConstantDepth}
+    _TAPERS = {TaperLength.NONE: Taper.NoTaper, TaperLength.TURNS: Taper.Turns, TaperLength.ANGLE: Taper.Angle}
+    _TAPER_KEYS = ("entry_taper", "exit_taper")
+
+    @classmethod
+    def _mapped(cls, operation, infeed_of, taper_of):
+        if not isinstance(operation, dict):
+            return operation
+        out = dict(operation)
+        if out.get("infeed") is not None:
+            out["infeed"] = infeed_of(out["infeed"])
+        for key in cls._TAPER_KEYS:
+            taper = out.get(key)
+            if isinstance(taper, dict) and taper.get("mode") is not None:
+                out[key] = {**taper, "mode": taper_of(taper["mode"])}
+        return out
+
+    @classmethod
+    def for_qml(cls, operation):
+        """``operation``, as its dict, with its infeed and tapers QML's."""
+        return cls._mapped(operation, lambda raw: cls._INFEEDS[ThreadInfeed.of(raw)].value,
+                           lambda raw: cls._TAPERS[TaperLength(raw)].value)
+
+    @classmethod
+    def from_qml(cls, payload):
+        """What a G33 editor saves, with its infeed and tapers the domain's."""
+        infeeds = {qml.value: domain for domain, qml in cls._INFEEDS.items()}
+        tapers = {qml.value: domain for domain, qml in cls._TAPERS.items()}
+        return cls._mapped(payload, lambda value: infeeds[int(value)].value,
+                           lambda value: tapers[int(value)].value)
+
+
 #: ``preview`` not made since the operation last changed.
 _NOT_MADE = object()
 
@@ -180,7 +227,15 @@ class OperationEditorViewModel(QObject):
     @pyqtProperty("QVariant", notify=operationChanged)
     def operation(self):
         """The operation, as the program has it now: all a view shows of it."""
-        return PauseToInspect.for_qml(self._operation)
+        return self._for_qml(PauseToInspect.for_qml(self._operation))
+
+    def _for_qml(self, operation):
+        """The operation as this editor's view has it: its enums QML's."""
+        return operation
+
+    def _from_qml(self, patch):
+        """What this editor's view saves, its enums the domain's again."""
+        return patch
 
     @pyqtSlot("QVariant")
     def edit(self, patch):
@@ -190,7 +245,7 @@ class OperationEditorViewModel(QObject):
         index = self._current_index()
         if index is None or index < 0:
             return
-        self._tab.update_operation(self.update_type, index, PauseToInspect.from_qml(to_py(patch)))
+        self._tab.update_operation(self.update_type, index, self._from_qml(PauseToInspect.from_qml(to_py(patch))))
 
     @pyqtProperty(QObject, constant=True)
     def touchedOffTools(self):
@@ -801,110 +856,66 @@ class PartingEditorViewModel(ToolOperationEditorViewModel):
         return self._preview_of(lambda op: qml_preview(self._use_case.parting_preview(op)))
 
 
-def thread_angle(form):
-    """The included angle of a thread form's flanks, degrees - metric's 60
-    when the form is unknown."""
-    try:
-        return ThreadForm(str(form or "").lower()).angle
-    except ValueError:
-        return ThreadForm.METRIC.angle
-
-
-def calculate_thread_diameter(location, pitch, major_diameter, minor_diameter):
-    """The diameter the thread's depth gives from its pitch: the minor from
-    the major for an OD thread, the major from the minor for an ID one."""
-    try:
-        pitch_value = float(pitch)
-    except (TypeError, ValueError):
-        return {"valid": False}
-
-    location_value = str(location or "OD").upper()
-    try:
-        major_value = float(major_diameter)
-    except (TypeError, ValueError):
-        major_value = 0.0
-    try:
-        minor_value = float(minor_diameter)
-    except (TypeError, ValueError):
-        minor_value = 0.0
-
-    if location_value == "ID":
-        major_value = minor_value + INTERNAL_THREAD_HEIGHT_FACTOR * pitch_value * 2.0
-        calculated_diameter = major_value
-    else:
-        minor_value = major_value - EXTERNAL_THREAD_HEIGHT_FACTOR * pitch_value * 2.0
-        calculated_diameter = minor_value
-
-    return {
-        "valid": True,
-        "majorDiameter": round(major_value, 3),
-        "minorDiameter": round(minor_value, 3),
-        "calculatedDiameter": round(calculated_diameter, 3),
-    }
-
-
-def calculated_diameter_patch(operation, pitch=None):
-    """The edit that sets a thread's calculated diameter from the one taught
-    in - Minor Ø from Major Ø for an OD thread, Major Ø from Minor Ø for an
-    ID one - with ``pitch``, or the thread's own: {} while the one taught in
-    or the pitch is not set yet."""
-    pitch = float(operation.get("pitch") or 0) if pitch is None else float(pitch)
-    location = "ID" if operation.get("location") == "ID" else "OD"
-    major = float(operation.get("major_diameter") or 0)
-    minor = float(operation.get("minor_diameter") or 0)
-    taught = minor if location == "ID" else major
-    if pitch <= 0 or taught <= 0:
-        return {}
-    result = calculate_thread_diameter(location, pitch, major, minor)
-    if not result.get("valid"):
-        return {}
-    key = "major_diameter" if location == "ID" else "minor_diameter"
-    return {key: result["calculatedDiameter"]}
-
-
-def edit_pitch(editor, pitch):
-    """A threading editor's pitch, and the calculated diameter with it."""
-    editor.edit({"pitch": pitch, **calculated_diameter_patch(editor._operation, pitch)})
-
-
-def calculate_diameter(editor):
-    """A threading editor's calculated diameter, from the one taught in and
-    the pitch."""
-    patch = calculated_diameter_patch(editor._operation)
-    if patch:
-        editor.edit(patch)
-
-
-class ThreadingEditorViewModel(OperationEditorViewModel):
-    update_type = "threading"
-
-    @pyqtSlot(float)
-    def editPitch(self, pitch):
-        """The pitch, and the calculated diameter with it."""
-        edit_pitch(self, pitch)
-
-    @pyqtSlot()
-    def calculateDiameter(self):
-        """The calculated diameter, from the one taught in and the pitch."""
-        calculate_diameter(self)
-
-
 class G33ThreadingEditorViewModel(ToolOperationEditorViewModel):
+    """G33 Threading: its infeed and tapers QML's ThreadCut enums."""
     update_type = "g33Threading"
 
+    passesChanged = pyqtSignal()
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.operationChanged.connect(self.passesChanged)
+
+    def _for_qml(self, operation):
+        return ThreadCut.for_qml(operation)
+
+    def _from_qml(self, patch):
+        return ThreadCut.from_qml(patch)
+
+    @pyqtProperty("QVariant", notify=passesChanged)
+    def taperLengths(self):
+        """The tapers' lengths along Z, {entry, exit}: 0 for none, or while
+        the thread's depth is not set or a taper's angle is wrong."""
+        op = self._op
+        if op is None:
+            return {"entry": 0.0, "exit": 0.0}
+        lengths = {}
+        for name, taper in (("entry", op.entry_taper), ("exit", op.exit_taper)):
+            try:
+                lengths[name] = taper.length(op.final_radial_depth, op.lead) if op.final_radial_depth > 0 else 0.0
+            except ValueError:
+                lengths[name] = 0.0
+        return lengths
+
+    @pyqtProperty(int, notify=passesChanged)
+    def passCount(self):
+        """How many passes cut the thread, each start, spring passes not
+        counted; 0 while its depth or First Pass is not set."""
+        op = self._op
+        if op is None:
+            return 0
+        return roughing_pass_count(op.final_radial_depth, float(op.initial_doc), op.infeed)
+
     @pyqtSlot(float)
     def editPitch(self, pitch):
         """The pitch, and the calculated diameter with it."""
-        edit_pitch(self, pitch)
+        self.edit({"pitch": pitch, **self._op.calculated_diameter(pitch)})
 
     @pyqtSlot()
     def calculateDiameter(self):
         """The calculated diameter, from the one taught in and the pitch."""
-        calculate_diameter(self)
+        patch = self._op.calculated_diameter()
+        if patch:
+            self.edit(patch)
 
     @pyqtSlot(str, result=float)
     def threadAngle(self, form):
-        return thread_angle(form)
+        """The included angle of a thread form's flanks, degrees - metric's
+        60 when the form is unknown."""
+        try:
+            return ThreadForm(str(form or "").lower()).angle
+        except ValueError:
+            return ThreadForm.METRIC.angle
 
 
 class PositionAtEditorViewModel(OperationEditorViewModel):
@@ -1088,7 +1099,6 @@ EDITORS = {
     "importDxfProfile": DefineProfileEditorViewModel,
     "defineRadialProfile": DefineRadialProfileEditorViewModel,
     "drilling": DrillingEditorViewModel,
-    "threading": ThreadingEditorViewModel,
     "g33Threading": G33ThreadingEditorViewModel,
     "parting": PartingEditorViewModel,
     "tapping": TappingEditorViewModel,

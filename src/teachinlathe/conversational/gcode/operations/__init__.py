@@ -8,7 +8,6 @@ from .knurling import generate_knurling_gcode
 from .drilling import drilling_toolpath
 from .g7x_profiling import generate_profiling_gcode
 from .g33_threading import g33_threading_toolpath, generate_g33_threading_gcode
-from .threading import generate_threading_gcode
 from .parting import parting_toolpath
 from .position_at import generate_position_at_gcode, position_at_toolpath
 from .profile_contour import generate_profile_contour_gcode, profile_contour_toolpath

@@ -30,7 +30,7 @@ RowLayout {
     // right, by what it sets - so a box can line the size up with its other
     // fields, and its other labels with the drop-down
     property real   leadWidth: comboWidth
-    readonly property real comboWidth: Theme.inputHeight + 28
+    readonly property real comboWidth: Theme.inputHeight + 12
 
     // the blend as it is to be: its kind, and both sizes
     signal edited(string blendType, real chamferWidth, real filletRadius)
@@ -80,7 +80,8 @@ RowLayout {
         contentItem: Item {
             Image {
                 anchors.verticalCenter: parent.verticalCenter
-                x: 6
+                // centred in what the arrow leaves
+                x: (kindCombo.width - kindCombo.rightPadding - width) / 2
                 width: Theme.inputHeight - 16
                 height: width
                 visible: source !== ""

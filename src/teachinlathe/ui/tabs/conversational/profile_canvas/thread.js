@@ -26,7 +26,9 @@
 var MAX_PITCHES = 1000
 
 // The thread ``t`` - {zStart, zEnd, pitch, starts, major, minor, angle (the
-// form's, degrees), brk (middleBreak's, or null)} - as {lower, upper: the
+// form's, degrees), brk (middleBreak's, or null), internal (an ID thread),
+// entry, exit (its tapers' lengths along Z, 0 or left out for none)} - as
+// {lower, upper: the
 // halves' profiles, crests, roots: the helix's lines, face: the line across
 // its ends at Z0 when its near end is past it}, each a list of lines of
 // points; all empty when it cannot be drawn.
@@ -34,6 +36,8 @@ function drawing(t) {
     var none = { lower: [], upper: [], crests: [], roots: [], face: [] }
     var p = _profile(t)
     if (!p) return none
+    // the tapers, worked out once for every point of it
+    p.tapers = _tapers(t)
     var halfTurn = t.pitch * Math.max(1, t.starts) / 2
     var lower = _profileLines(t, p, 0, 1)
     var upper = _profileLines(t, p, halfTurn, -1)
@@ -54,13 +58,40 @@ function _profile(t) {
     return { crest: flats / 3, flank: flank, root: flats - flats / 3 }
 }
 
+// The tapers' lengths along Z: {entry, exit}, none longer than the thread.
+function _tapers(t) {
+    var length = _length(t)
+    var entry = Math.max(0, Number(t.entry) || 0), exit = Math.max(0, Number(t.exit) || 0)
+    if (entry + exit > length) return { entry: 0, exit: 0 }
+    return { entry: entry, exit: exit }
+}
+
+// How much of the thread's depth is cut at ``s`` along it from Z Start: all
+// of it but on a taper, where it goes from none to all over the entry taper
+// and back to none over the exit taper.
+function _depthAllowed(t, p, s) {
+    var tp = p.tapers, length = _length(t), f = 1
+    if (tp.entry > 0) f = Math.min(f, s / tp.entry)
+    if (tp.exit > 0) f = Math.min(f, (length - s) / tp.exit)
+    return Math.max(0, Math.min(1, f))
+}
+
 // The way from Z Start to Z End along Z, -1 or 1, and how long it is.
 function _dir(t) { return t.zEnd < t.zStart ? -1 : 1 }
 function _length(t) { return Math.abs(t.zEnd - t.zStart) }
 
 // The profile's diameter ``s`` along the thread from Z Start, its pattern
-// moved ``phase`` on.
+// moved ``phase`` on: no deeper than its tapers let it be cut there.
 function _diameterAt(t, p, s, phase) {
+    var full = _fullDiameterAt(t, p, s, phase)
+    if (t.minor === t.major) return full
+    // from the diameter not cut - Major Ø OD, Minor Ø ID - to the other
+    var uncut = t.internal ? t.minor : t.major, root = t.internal ? t.major : t.minor
+    var cut = (full - uncut) / (root - uncut)
+    return uncut + (root - uncut) * Math.min(cut, _depthAllowed(t, p, s))
+}
+
+function _fullDiameterAt(t, p, s, phase) {
     var u = ((s - phase) % t.pitch + t.pitch) % t.pitch
     if (u < p.crest) return t.major
     u -= p.crest
@@ -81,6 +112,17 @@ function _stations(t, p, phase) {
             var s = k * t.pitch + phase + marks[m]
             if (s > 0 && s < length) out.push(s)
         }
+    // on a taper the profile's corners are not enough: points along it
+    var tp = p.tapers, step = t.pitch / 16
+    if (tp.entry > 0) {
+        for (var a = 0; a < tp.entry; a += step) out.push(a)
+        out.push(tp.entry)
+    }
+    if (tp.exit > 0) {
+        for (var b = length - tp.exit; b < length; b += step) out.push(b)
+        out.push(length - tp.exit)
+    }
+    out = out.filter(function(v) { return v >= 0 && v <= length })
     out.sort(function(a, b) { return a - b })
     return out
 }
@@ -138,6 +180,7 @@ function _helixLines(t, p, shift) {
     var out = { crests: [], roots: [] }
     var length = _length(t), dir = _dir(t), brk = t.brk
     var marks = [[p.crest / 2, t.major], [p.crest + p.flank + p.root / 2, t.minor]]
+    var tp = p.tapers
     // from the first line whose far end reaches Z Start to the last whose
     // near end does not pass Z End
     var kFirst = Math.floor(Math.min(0, -shift) / t.pitch) - 1
@@ -146,8 +189,12 @@ function _helixLines(t, p, shift) {
         for (var m = 0; m < marks.length; m++) {
             var s0 = k * t.pitch + marks[m][0], s1 = s0 + shift
             var x0 = marks[m][1], x1 = -marks[m][1]
-            // cut to the thread: s from 0 (Z Start) to its length (Z End)
-            var ta = -s0 / (s1 - s0), tb = (length - s0) / (s1 - s0)
+            // cut to the thread: s from 0 (Z Start) to its length (Z End) -
+            // the line at the cut's bottom (Minor Ø OD, Major Ø ID) to
+            // where its tapers start
+            var bottom = (m === 1) !== !!t.internal
+            var sFrom = bottom ? tp.entry : 0, sTo = bottom ? length - tp.exit : length
+            var ta = (sFrom - s0) / (s1 - s0), tb = (sTo - s0) / (s1 - s0)
             var t0 = Math.max(0, Math.min(ta, tb)), t1 = Math.min(1, Math.max(ta, tb))
             if (t1 - t0 <= 1e-9) continue
             var z0 = t.zStart + dir * (s0 + (s1 - s0) * t0), z1 = t.zStart + dir * (s0 + (s1 - s0) * t1)

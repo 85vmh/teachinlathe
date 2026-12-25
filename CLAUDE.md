@@ -92,7 +92,7 @@ The domain model is a hierarchy of Python dataclasses (`conversational/model/dat
 
 ```
 Program → Header (Workpiece) + List[ProgramTool] + List[Operation]
-Operation subtypes: PositionAt, Facing, Profiling, Drilling, Tapping, Parting, Threading, DefineProfile, ...
+Operation subtypes: PositionAt, Facing, Profiling, Drilling, Tapping, Parting, G33Threading, DefineProfile, ...
 Each TurnableOperation contains: SpeedsAndFeeds (speeds_and_feeds: direction "M3"/"M4", speed, feed_rate, Parting's feed_rate_2), CuttingParameters, GeometryParameters, M1Parameters, EdgeBreak
 ```
 

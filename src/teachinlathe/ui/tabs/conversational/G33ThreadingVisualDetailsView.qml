@@ -9,8 +9,9 @@
 // and Minor Ø dimensioned in front of the stock; the threading insert on Z
 // Start, Clearance off the diameter it is taught in on. The values in cards
 // down the right edge, in a list that scrolls, as Turning has them: OD / ID,
-// Clearance, Z Start / Z End, Major Ø and Minor Ø, and the passes (DOC,
-// Infeed Angle, Spring Passes). It keeps nothing of its own: all it shows is
+// Clearance, Z Start / Z End, Major Ø and Minor Ø, the passes (Strategy and
+// its infeed angle, First Pass, Spring Passes) and the entry and exit tapers,
+// which the thread's drawing shows too. It keeps nothing of its own: all it shows is
 // its editor's operation, and every change is the editor's edit, which the
 // operation then shows.
 import QtQuick
@@ -20,6 +21,7 @@ import tabs.conversational.profile_canvas
 import "profile_canvas/brokenstock.js" as Broken
 import "profile_canvas/thread.js" as Thread
 import theme
+import TeachInLathe
 
 Item {
     id: root
@@ -50,6 +52,10 @@ Item {
     readonly property real   initialDoc: Number(op.initial_doc || 0)
     readonly property real   compoundAngle: Number(op.compound_angle || 0)
     readonly property int    springPasses: Math.round(Number(op.spring_passes || 0))
+    // a ThreadCut.Infeed, and the tapers, each {mode: a ThreadCut.Taper, turns, angle}
+    readonly property int    infeed: op.infeed !== undefined ? Number(op.infeed) : ThreadCut.ConstantArea
+    readonly property var    entryTaper: op.entry_taper || ({})
+    readonly property var    exitTaper: op.exit_taper || ({})
 
     // the boxes' and their marks' colours
     readonly property color zStartColor:  "#1565c0"
@@ -98,7 +104,8 @@ Item {
     // roots, face}, lines of drawn {z, x}
     readonly property var thread: Thread.drawing({
         zStart: zStart, zEnd: zEnd, pitch: pitch, starts: starts,
-        major: majorDiameter, minor: minorDiameter, angle: threadAngle, brk: middleBreak })
+        major: majorDiameter, minor: minorDiameter, angle: threadAngle, brk: middleBreak,
+        internal: internal, entry: editor.taperLengths.entry, exit: editor.taperLengths.exit })
 
     // where the insert starts each pass, as the G-code has it: the tool
     // clearance - a radius - out from Major Ø, for an ID thread in from Minor Ø
@@ -238,7 +245,7 @@ Item {
                     clip: true
                     boundsBehavior: Flickable.StopAtBounds
                     ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
-                    readonly property var cards: [locationBox, clearanceBox, zRangeBox, diametersBox, passesBox]
+                    readonly property var cards: [locationBox, clearanceBox, zRangeBox, diametersBox, passesBox, taperBox]
                     function cardAtContentY(position) {
                         for (var i = 0; i < cards.length; i++) {
                             var card = cards[i]
@@ -311,15 +318,27 @@ Item {
                             Layout.alignment: Qt.AlignRight
                             accent: root.docColor
                             docColor: root.docColor
+                            infeed: root.infeed
                             initialDoc: root.initialDoc
                             infeedAngle: root.compoundAngle
                             springPasses: root.springPasses
-                            finalRadialDepth: Math.abs(root.majorDiameter - root.minorDiameter) / 2
+                            passCount: root.editor.passCount
                             starts: root.starts
+                            onInfeedEdited: function(value) { root.editor.edit({ infeed: value }) }
                             onInitialDocEdited: function(value) { root.editor.edit({ initial_doc: value }) }
                             onInfeedAngleEdited: function(value) { root.editor.edit({ compound_angle: value }) }
                             onSpringPassesEdited: function(value) { root.editor.edit({ spring_passes: value }) }
                             onOpenNumPadRequested: function(field) { root.openNumPadRequested(field) }
+                        }
+
+                        ThreadTaperBox {
+                            id: taperBox
+                            Layout.alignment: Qt.AlignRight
+                            accent: root.travelColor
+                            entryTaper: root.entryTaper
+                            exitTaper: root.exitTaper
+                            onEntryTaperEdited: function(patch) { root.editor.edit({ entry_taper: patch }) }
+                            onExitTaperEdited: function(patch) { root.editor.edit({ exit_taper: patch }) }
                         }
                     }
                 }

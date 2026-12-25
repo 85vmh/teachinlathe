@@ -40,15 +40,6 @@ CanvasBox {
             selectedIndex: root.profileIds.indexOf(root.profileId)
             displayText: selectedIndex >= 0 ? root.labels[selectedIndex] : "–"
             onPicked: function(index) { root.profileIdEdited(root.profileIds[index]) }
-            contentItem: Text {
-                leftPadding: Theme.spacingSmall
-                rightPadding: Theme.spacingSmall
-                text: profileCombo.displayText
-                font: profileCombo.font
-                color: Theme.foregroundStrong
-                horizontalAlignment: Text.AlignHCenter
-                verticalAlignment: Text.AlignVCenter
-            }
             delegate: ItemDelegate {
                 required property int index
                 required property var modelData

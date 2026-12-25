@@ -64,8 +64,8 @@ class OperationPath:
     program's operations, ``tool_holder_id`` the current loaded tool while
     it runs - its own, or the one before's for one that cuts with none, as
     a Position At - 0 before the first tool change. ``known`` False: its
-    G-code is not written on the emitter - an interpreter cycle (G76,
-    G70/G71) or a generator not moved onto it yet - so its moves are not
+    G-code is not written on the emitter - an interpreter cycle
+    (G70/G71) or a generator not moved onto it yet - so its moves are not
     known here. ``optional``: a "/" block, which may be
     skipped at run time. ``z_origin``: where its Z0 is, along Z in the
     program's first one - a Facing's Z End may have become the next Z0 -
@@ -200,18 +200,27 @@ class GcodeEmitter:
         self.x, self.z = new_x, new_z
         self.at_tool_change = False
 
-    def thread(self, z: float, pitch: float, angle: Optional[float] = None):
-        """A feed along Z synchronized with the spindle (G33): ``pitch`` mm a
-        turn, starting ``angle`` degrees after the spindle's index."""
-        new_z = float(fmt(z))
-        words = [f"G33 Z{fmt(new_z)} K{fmt(pitch)}"]
+    def thread(self, z: Optional[float] = None, pitch: float = 0.0, angle: Optional[float] = None,
+               x: Optional[float] = None):
+        """A feed synchronized with the spindle (G33) to ``z`` - and ``x``, a
+        diameter, for a taper or a synchronized move in: ``pitch`` mm a turn
+        along the path, starting ``angle`` degrees after the spindle's index
+        (only the first of a chain of them waits for it)."""
+        new_x = self.x if x is None else float(fmt(x))
+        new_z = self.z if z is None else float(fmt(z))
+        words = ["G33"]
+        if x is not None and new_x != self.x:
+            words.append(f"X{fmt(new_x)}")
+        if z is not None and (new_z != self.z or len(words) == 1):
+            words.append(f"Z{fmt(new_z)}")
+        words.append(f"K{fmt(pitch)}")
         if angle is not None:
             words.append(f"D{fmt(angle)}")
         self.lines.append(self.prefix + " ".join(words))
-        if self.x is not None and self.z is not None:
-            self.moves.append(Move(self.z, self.x / 2, new_z, self.x / 2, True, pass_no=self.pass_no,
+        if self.x is not None and self.z is not None and new_x is not None and new_z is not None:
+            self.moves.append(Move(self.z, self.x / 2, new_z, new_x / 2, True, pass_no=self.pass_no,
                                    synced=True))
-        self.z = new_z
+        self.x, self.z = new_x, new_z
         self.at_tool_change = False
 
     def rigid_tap(self, z: float, pitch: float):

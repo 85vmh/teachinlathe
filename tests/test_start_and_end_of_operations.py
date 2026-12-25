@@ -227,11 +227,13 @@ def _thread(location, z_start, z_end):
 
 @pytest.mark.parametrize("location,safe_x", [("OD", "X21.000"), ("ID", "X19.200")])
 def test_a_left_hand_thread_is_left_at_z_end(location, safe_x):
-    """Z Start behind Z End: out to the safe diameter after the last pass,
-    then to Z End - not back along the thread to Z Start, in the part."""
+    """Z Start behind Z End: the last pass ends at Z End, and the tool goes
+    out to the safe diameter there - not back along the thread to Z Start,
+    in the part."""
     lines = generate_g33_threading_gcode(_thread(location, -25.0, 1.0))
 
-    assert lines[-2:] == [f"G0 {safe_x}", "G0 Z1.000"]
+    assert lines[-2].startswith("G33 Z1.000 ")
+    assert lines[-1] == f"G0 {safe_x}"
 
 
 def test_a_right_hand_thread_goes_back_to_z_start():

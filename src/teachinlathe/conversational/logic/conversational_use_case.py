@@ -39,7 +39,6 @@ from teachinlathe.conversational.model.data_types import (
     ProfilingType,
     Program,
     Tapping,
-    Threading,
     Turning,
     TurningFinish,
     operation_types,
@@ -86,7 +85,6 @@ from teachinlathe.conversational.model.updaters import (
     apply_profiling_parameters_update,
     apply_stock_to_leave_update,
     apply_tapping_update,
-    apply_threading_update,
     apply_turning_cutting_update,
     apply_turning_geometry_update,
     apply_turnable_operation_update,
@@ -159,7 +157,6 @@ class ConversationalUseCase:
             "drilling": (Drilling, self._update_drilling),
             "parting": (Parting, self._update_parting),
             "tapping": (Tapping, self._update_tapping),
-            "threading": (Threading, self._update_threading),
             "g33Threading": (G33Threading, self._update_g33_threading),
         }
 
@@ -979,11 +976,6 @@ class ConversationalUseCase:
         apply_turnable_operation_update(op, p)
         apply_tapping_update(op.tappingParameters, p.get("tapping_parameters"))
         apply_m1_update(op.m1Parameters, p.get("m1_parameters"))
-
-    @staticmethod
-    def _update_threading(op, p):
-        apply_turnable_operation_update(op, p)
-        apply_threading_update(op, p)
 
     @staticmethod
     def _update_g33_threading(op, p):

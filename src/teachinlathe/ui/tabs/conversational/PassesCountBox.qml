@@ -37,15 +37,6 @@ CanvasBox {
             displayText: String(root.passes)
             selectedIndex: root.counts.indexOf(root.passes)
             onPicked: function(index) { root.passesEdited(root.counts[index]) }
-            contentItem: Text {
-                leftPadding: Theme.spacingSmall
-                rightPadding: Theme.spacingSmall
-                text: countCombo.displayText
-                font: countCombo.font
-                color: Theme.foregroundStrong
-                horizontalAlignment: Text.AlignHCenter
-                verticalAlignment: Text.AlignVCenter
-            }
             delegate: ItemDelegate {
                 required property int index
                 required property var modelData

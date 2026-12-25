@@ -42,16 +42,6 @@ Item {
         Layout.preferredWidth: root.fieldWidth
         Layout.preferredHeight: Theme.inputHeight
         font.pixelSize: Theme.fontTitle
-        contentItem: Text {
-            leftPadding: 8
-            rightPadding: 8
-            text: parent.displayText
-            font: parent.font
-            color: Theme.foregroundStrong
-            horizontalAlignment: Text.AlignLeft
-            verticalAlignment: Text.AlignVCenter
-            elide: Text.ElideRight
-        }
         delegate: ItemDelegate {
             width: parent ? parent.width : 0
             height: Theme.inputHeight

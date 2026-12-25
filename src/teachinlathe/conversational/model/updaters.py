@@ -11,6 +11,8 @@ from teachinlathe.conversational.model.data_types import (
     ProfilingType,
     SpindleMode,
     Strategy,
+    TaperLength,
+    ThreadInfeed,
     ThreadLocation,
     TurningBlend,
     clamp_diagonal_angle,
@@ -300,29 +302,6 @@ def apply_edge_break_update(edge_break, payload):
     _set_attr_if_present(edge_break, payload, "fillet_radius", coerce=float)
 
 
-def apply_threading_update(op, payload):
-    if op is None or not isinstance(payload, dict):
-        return
-    if "location" in payload and payload["location"] is not None:
-        try:
-            op.location = _coerce_enum(payload["location"], ThreadLocation, lambda v: str(v).upper())
-        except Exception:
-            pass
-    _set_attr_if_present(op, payload, "thread_type", coerce=str)
-    _set_attr_if_present(op, payload, "pitch", coerce=float)
-    _set_attr_if_present(op, payload, "starts", coerce=int)
-    _set_attr_if_present(op, payload, "major_diameter", coerce=float)
-    _set_attr_if_present(op, payload, "minor_diameter", coerce=float)
-    _set_attr_if_present(op, payload, "z_start", coerce=float)
-    _set_attr_if_present(op, payload, "z_end", coerce=float)
-    _set_attr_if_present(op, payload, "initial_doc", coerce=float)
-    _set_attr_if_present(op, payload, "tool_clearance", coerce=clearance_distance)
-    _set_attr_if_present(op, payload, "spring_passes", coerce=int)
-    _set_attr_if_present(op, payload, "depth_degression", coerce=float)
-    _set_attr_if_present(op, payload, "taper_type", coerce=int)
-    _set_attr_if_present(op, payload, "compound_angle", coerce=float)
-
-
 def apply_g33_threading_update(op, payload):
     if op is None or not isinstance(payload, dict):
         return
@@ -331,7 +310,6 @@ def apply_g33_threading_update(op, payload):
             op.location = _coerce_enum(payload["location"], ThreadLocation, lambda v: str(v).upper())
         except Exception:
             pass
-    _set_attr_if_present(op, payload, "thread_type", coerce=str)
     _set_attr_if_present(op, payload, "pitch", coerce=float)
     _set_attr_if_present(op, payload, "starts", coerce=int)
     _set_attr_if_present(op, payload, "major_diameter", coerce=float)
@@ -342,8 +320,24 @@ def apply_g33_threading_update(op, payload):
     _set_attr_if_present(op, payload, "tool_clearance", coerce=clearance_distance)
     _set_attr_if_present(op, payload, "spring_passes", coerce=int)
     _set_attr_if_present(op, payload, "minimum_radial_increment", coerce=float)
-    _set_attr_if_present(op, payload, "taper_type", coerce=int)
     _set_attr_if_present(op, payload, "compound_angle", coerce=float)
+    _set_attr_if_present(op, payload, "infeed", coerce=ThreadInfeed.of)
+    apply_thread_taper_update(op.entry_taper, payload.get("entry_taper"))
+    apply_thread_taper_update(op.exit_taper, payload.get("exit_taper"))
+
+
+def apply_thread_taper_update(taper, payload):
+    """A thread taper's fields that ``payload`` has: its mode, its turns,
+    its angle."""
+    if taper is None or not isinstance(payload, dict):
+        return
+    if payload.get("mode") is not None:
+        try:
+            taper.mode = _coerce_enum(payload["mode"], TaperLength, lambda v: str(v).lower())
+        except Exception:
+            pass
+    _set_attr_if_present(taper, payload, "turns", coerce=lambda v: abs(float(v)))
+    _set_attr_if_present(taper, payload, "angle", coerce=float)
 
 
 def apply_define_profile_update(op, payload):

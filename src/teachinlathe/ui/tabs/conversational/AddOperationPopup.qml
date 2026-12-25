@@ -52,7 +52,6 @@ Popup {
         { label: "Groove Roughing",  type: "grooveRoughing"   },
         { label: "BiDirectional Grooving", type: "grooveBidirectional" },
         { label: "Groove Finishing", type: "grooveFinishing"  },
-        { label: "G76 Threading",    type: "threading"       },
         { label: "G33 Threading",    type: "g33Threading"    },
         { label: "Drilling",         type: "drilling"        },
         { label: "Tapping",          type: "tapping"         },

@@ -14,17 +14,6 @@ ModelComboBox {
     implicitHeight: Theme.inputHeight
     font.pixelSize: Theme.fontTitle
 
-    contentItem: Text {
-        leftPadding: Theme.spacingSmall
-        rightPadding: Theme.spacingSmall
-        text: control.displayText
-        font: control.font
-        color: Theme.foregroundStrong
-        horizontalAlignment: Text.AlignLeft
-        verticalAlignment: Text.AlignVCenter
-        elide: Text.ElideRight
-    }
-
     delegate: ItemDelegate {
         required property int index
         required property var modelData

@@ -67,14 +67,6 @@ CanvasBox {
                 return best
             }
             onPicked: function(index) { root.dwellTimeEdited(Number(root.dwellTimes[index])) }
-            contentItem: Text {
-                text: dwellCombo.displayText
-                font: dwellCombo.font
-                color: Theme.foregroundStrong
-                horizontalAlignment: Text.AlignRight
-                verticalAlignment: Text.AlignVCenter
-                elide: Text.ElideRight
-            }
             delegate: ItemDelegate {
                 width: dwellCombo.width
                 height: Theme.inputHeight

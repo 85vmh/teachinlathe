@@ -36,7 +36,7 @@ CanvasBox {
     GridLayout {
         columns: 3
         columnSpacing: 20
-        rowSpacing: Theme.spacingSmall
+        rowSpacing: 20
 
         // the diameter taught in
         Label {

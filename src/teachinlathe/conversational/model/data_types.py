@@ -51,6 +51,76 @@ class G33ThreadPassType(str, Enum):
     SPRING = "SPRING"
 
 
+class ThreadInfeed(Enum):
+    """How a G33 thread's passes go in. CONSTANT_AREA: along the flank, at
+    the infeed angle, each pass taking the same area - its depth growing as
+    the square root of its number (G76 R2). CONSTANT_DEPTH: radially, down
+    the middle of the groove, each pass as deep as the one before (G76 R1
+    with no Q)."""
+    CONSTANT_AREA = "constant_area"
+    CONSTANT_DEPTH = "constant_depth"
+
+    @property
+    def degression(self) -> float:
+        """G76's R: a pass's depth goes as its number to the power 1/R."""
+        return 2.0 if self is ThreadInfeed.CONSTANT_AREA else 1.0
+
+    @staticmethod
+    def of(value) -> "ThreadInfeed":
+        if isinstance(value, ThreadInfeed):
+            return value
+        try:
+            return ThreadInfeed(str(value).lower())
+        except ValueError:
+            return ThreadInfeed.CONSTANT_AREA
+
+
+class TaperLength(Enum):
+    """How long a thread's entry or exit taper is, along Z: none, a number of
+    turns (of the lead), or what a slope at an angle to the Z axis makes over
+    the thread's height."""
+    NONE = "none"
+    TURNS = "turns"
+    ANGLE = "angle"
+
+
+@dataclass
+class ThreadTaper:
+    """A thread's entry or exit taper (G76's L and E): over its length along
+    Z the tool goes the whole thread height - radial - in or out, still
+    synchronized with the spindle. ``turns``: its length in turns of the lead
+    (TURNS); ``angle``: the slope's angle to the Z axis, degrees (ANGLE) -
+    45° is as long as the thread is high."""
+    mode: TaperLength = TaperLength.NONE
+    turns: float = 1.0
+    angle: float = 45.0
+
+    def length(self, thread_height: float, lead: float) -> float:
+        """Its length along Z, for a thread ``thread_height`` high (radial)
+        of ``lead`` a turn; 0 for none."""
+        if self.mode is TaperLength.TURNS:
+            return abs(float(self.turns)) * float(lead)
+        if self.mode is TaperLength.ANGLE:
+            angle = float(self.angle)
+            if not 0.0 < angle < 90.0:
+                raise ValueError(f"the taper's angle must be between 0° and 90°, not {angle:g}°")
+            return float(thread_height) / math.tan(math.radians(angle))
+        return 0.0
+
+    @staticmethod
+    def from_dict(data) -> "ThreadTaper":
+        data = data if isinstance(data, dict) else {}
+        try:
+            mode = TaperLength(str(data.get("mode", TaperLength.NONE.value)).lower())
+        except ValueError:
+            mode = TaperLength.NONE
+        return ThreadTaper(mode=mode, turns=abs(float(data.get("turns", 1.0) or 0.0)),
+                           angle=float(data.get("angle", 45.0) or 0.0))
+
+    def to_dict(self) -> Dict[str, Any]:
+        return {"mode": self.mode.value, "turns": float(self.turns), "angle": float(self.angle)}
+
+
 class BlendType(Enum):
     NONE = "none"
     CHAMFER = "chamfer"
@@ -2088,80 +2158,14 @@ def _coerce_thread_location(val):
     return ThreadLocation.OD
 
 
-@dataclass
-class Threading(TurnableOperation):
-    location: ThreadLocation
-    thread_type: str
-    pitch: float
-    starts: int
-    major_diameter: float
-    minor_diameter: float
-    z_start: float
-    z_end: float
-    initial_doc: float
-    #: off the thread's diameter, on the radius: where each pass starts and
-    #: comes out to
-    tool_clearance: float
-    spring_passes: int
-    depth_degression: float
-    taper_type: int
-    compound_angle: float
-
-    @staticmethod
-    def from_dict(data: Dict[str, Any]) -> "Threading":
-        speeds_and_feeds = TurnableOperation._parse_speeds_and_feeds(data)
-        d = dict(data)
-        return Threading(
-            order=int(d["order"]),
-            type=d["type"],
-            generate_gcode=bool(d.get("generate_gcode", True)),
-            is_optional_block=bool(d.get("is_optional_block", False)),
-            speedsAndFeeds=speeds_and_feeds,
-            location=_coerce_thread_location(d.get("location", "OD")),
-            thread_type=d["thread_type"],
-            pitch=float(d["pitch"]),
-            starts=int(d["starts"]),
-            major_diameter=float(d["major_diameter"]),
-            minor_diameter=float(d["minor_diameter"]),
-            z_start=float(d["z_start"]),
-            z_end=float(d["z_end"]),
-            initial_doc=float(d.get("initial_doc", 0.0)),
-            tool_clearance=clearance_distance(d.get("tool_clearance")),
-            spring_passes=int(d.get("spring_passes", 0)),
-            depth_degression=float(d.get("depth_degression", 1.0)),
-            taper_type=int(d.get("taper_type", 0)),
-            compound_angle=float(d.get("compound_angle", 0.0)),
-        )
-
-    def to_dict(self) -> Dict[str, Any]:
-        base = super().to_dict()
-        base.update({
-            "location": self.location.value,
-            "thread_type": self.thread_type,
-            "pitch": self.pitch,
-            "starts": self.starts,
-            "major_diameter": self.major_diameter,
-            "minor_diameter": self.minor_diameter,
-            "z_start": self.z_start,
-            "z_end": self.z_end,
-            "initial_doc": self.initial_doc,
-            "tool_clearance": self.tool_clearance,
-            "spring_passes": self.spring_passes,
-            "depth_degression": self.depth_degression,
-            "taper_type": self.taper_type,
-            "compound_angle": self.compound_angle
-        })
-        return self._add_speeds_and_feeds_to(base)
-
-    def display_name(self) -> str:
-        """What the operation is called, in the program's list and its G-code."""
-        return f"G76 Threading (P: {self.pitch})"
+#: A 60° thread's depth over its pitch, on the radius: external, internal.
+EXTERNAL_THREAD_HEIGHT_FACTOR = 0.61344
+INTERNAL_THREAD_HEIGHT_FACTOR = 0.54127
 
 
 @dataclass
 class G33Threading(TurnableOperation):
     location: ThreadLocation
-    thread_type: str
     pitch: float
     starts: int
     major_diameter: float
@@ -2174,9 +2178,11 @@ class G33Threading(TurnableOperation):
     tool_clearance: float
     spring_passes: int
     minimum_radial_increment: float
-    taper_type: int
     compound_angle: float
     m1Parameters: M1Parameters
+    infeed: ThreadInfeed = ThreadInfeed.CONSTANT_AREA
+    entry_taper: ThreadTaper = field(default_factory=ThreadTaper)
+    exit_taper: ThreadTaper = field(default_factory=ThreadTaper)
 
     @staticmethod
     def from_dict(data: Dict[str, Any]) -> "G33Threading":
@@ -2192,7 +2198,6 @@ class G33Threading(TurnableOperation):
             is_optional_block=bool(d.get("is_optional_block", False)),
             speedsAndFeeds=speeds_and_feeds,
             location=_coerce_thread_location(d.get("location", "OD")),
-            thread_type=d.get("thread_type", "g33"),
             pitch=float(d["pitch"]),
             starts=int(d.get("starts", 1)),
             major_diameter=float(d["major_diameter"]),
@@ -2203,20 +2208,42 @@ class G33Threading(TurnableOperation):
             tool_clearance=clearance_distance(d.get("tool_clearance")),
             spring_passes=int(d.get("spring_passes", 0)),
             minimum_radial_increment=float(d.get("minimum_radial_increment", 0.0)),
-            taper_type=int(d.get("taper_type", 0)),
             compound_angle=float(d.get("compound_angle", 0.0)),
             m1Parameters=m1_parameters,
+            infeed=ThreadInfeed.of(d.get("infeed", ThreadInfeed.CONSTANT_AREA.value)),
+            entry_taper=ThreadTaper.from_dict(d.get("entry_taper")),
+            exit_taper=ThreadTaper.from_dict(d.get("exit_taper")),
         )
 
     @property
     def final_radial_depth(self) -> float:
         return abs(float(self.major_diameter) - float(self.minor_diameter)) / 2.0
 
+    @property
+    def lead(self) -> float:
+        """How far along Z a turn goes: the pitch times the starts."""
+        return float(self.pitch) * max(1, int(self.starts or 1))
+
+    def calculated_diameter(self, pitch: Optional[float] = None) -> Dict[str, float]:
+        """The diameter not taught in, from the one that is and ``pitch`` -
+        the thread's own when None - as the edit that sets it: Minor Ø from
+        Major Ø for an OD thread, Major Ø from Minor Ø for an ID one. {}
+        while the one taught in or the pitch is not set."""
+        pitch = float(self.pitch if pitch is None else pitch)
+        if self.location is ThreadLocation.ID:
+            taught = float(self.minor_diameter)
+            key, value = "major_diameter", taught + 2.0 * INTERNAL_THREAD_HEIGHT_FACTOR * pitch
+        else:
+            taught = float(self.major_diameter)
+            key, value = "minor_diameter", taught - 2.0 * EXTERNAL_THREAD_HEIGHT_FACTOR * pitch
+        if pitch <= 0 or taught <= 0:
+            return {}
+        return {key: round(value, 3)}
+
     def to_dict(self) -> Dict[str, Any]:
         base = super().to_dict()
         base.update({
             "location": self.location.value,
-            "thread_type": self.thread_type,
             "pitch": self.pitch,
             "starts": self.starts,
             "major_diameter": self.major_diameter,
@@ -2227,9 +2254,11 @@ class G33Threading(TurnableOperation):
             "tool_clearance": self.tool_clearance,
             "spring_passes": self.spring_passes,
             "minimum_radial_increment": self.minimum_radial_increment,
-            "taper_type": self.taper_type,
             "compound_angle": self.compound_angle,
             "m1_parameters": self.m1Parameters.to_dict(),
+            "infeed": self.infeed.value,
+            "entry_taper": self.entry_taper.to_dict(),
+            "exit_taper": self.exit_taper.to_dict(),
         })
         return self._add_speeds_and_feeds_to(base)
 
@@ -2498,7 +2527,6 @@ operation_types: Dict[str, Type[Operation]] = {
     "grooveRoughing": GrooveRoughing,
     "grooveBidirectional": GrooveBidirectional,
     "grooveFinishing": GrooveFinishing,
-    "threading": Threading,
     "g33Threading": G33Threading,
     "drilling": Drilling,
     "tapping": Tapping,

@@ -2,7 +2,8 @@
 
 Some fields of the operation last edited - the spindle mode and speeds, the
 feeds, Pause to Inspect, the passes, the AP, the stock to leave, the tool clearance,
-a drill's peck - are what the next operation of the same type starts with,
+a drill's peck, a G33 thread's strategy, first pass, spring passes and
+tapers - are what the next operation of the same type starts with,
 so that only what is new about it is typed in. They are kept per type of
 operation (``defaults_key``), a Profile Roughing's and a Profile Contour's
 apart for OD and ID, as a patch in the operation's own shape - what its
@@ -27,6 +28,7 @@ _SPEEDS = ("speeds_and_feeds", ("mode", "rpm_value", "css_value", "css_max_speed
                                 "feed_rate", "feed_rate_2"))
 _M1 = ("m1_parameters", ("include_m1", "inspect_position"))
 _STOCK = ("stock_to_leave", ("radial", "axial"))
+_TAPER_FIELDS = ("mode", "turns", "angle")
 
 #: Per operation type: the fields remembered, as (section, (field, ...)) -
 #: a section None for a field at the operation's top level.
@@ -45,6 +47,8 @@ REMEMBERED: Dict[str, Tuple[Tuple[Optional[str], Tuple[str, ...]], ...]] = {
     "grooveBidirectional": (_SPEEDS, _M1, _STOCK, ("cutting_parameters", ("doc", "tool_clearance"))),
     "grooveFinishing": (_SPEEDS, ("cutting_parameters", ("tool_clearance",))),
     "knurling": (_SPEEDS, _M1, ("cutting_parameters", ("doc", "tool_clearance"))),
+    "g33Threading": ((None, ("infeed", "compound_angle", "initial_doc", "spring_passes")),
+                     ("entry_taper", _TAPER_FIELDS), ("exit_taper", _TAPER_FIELDS)),
 }
 
 #: The types remembered apart for an OD and an ID profile.

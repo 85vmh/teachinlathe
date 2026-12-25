@@ -151,7 +151,7 @@ TitledCard {
                 settingName: "spindle.css"
                 value: root.css_value
                 validatorObject: IntValidator {}
-                hAlign: Text.AlignRight
+                hAlign: Text.AlignHCenter
                 onOpenRequested: function(field) { root.openNumPadRequested(field) }
                 onValueCommitted: function(value) { root._edit({css_value: Math.round(value)}) }
             }
@@ -193,7 +193,7 @@ TitledCard {
                 settingName: "spindle.max_rpm"
                 value: root.css_max_rpm
                 validatorObject: IntValidator {}
-                hAlign: Text.AlignRight
+                hAlign: Text.AlignHCenter
                 onOpenRequested: function(field) { root.openNumPadRequested(field) }
                 onValueCommitted: function(value) { root._edit({css_max_speed: Math.round(value)}) }
             }
@@ -204,7 +204,7 @@ TitledCard {
                 settingName: "spindle.rpm"
                 value: root.rpm_value
                 validatorObject: IntValidator {}
-                hAlign: Text.AlignRight
+                hAlign: Text.AlignHCenter
                 onOpenRequested: function(field) { root.openNumPadRequested(field) }
                 onValueCommitted: function(value) { root._edit({rpm_value: Math.round(value)}) }
             }
@@ -246,7 +246,7 @@ TitledCard {
                 validatorObject: dblVal
                 // up to three decimals, without trailing zeros
                 formatter: function (v) { return (v == null || !root.feedEnabled) ? "" : String(Number(Number(v).toFixed(3))) }
-                hAlign: Text.AlignRight
+                hAlign: Text.AlignHCenter
                 onOpenRequested: function(field) { root.openNumPadRequested(field) }
                 onValueCommitted: function(value) { root._edit({feed_rate: Number(value)}) }
             }
@@ -257,7 +257,7 @@ TitledCard {
                 value: root.pitch
                 validatorObject: dblVal
                 formatter: function (v) { return (v == null) ? "" : String(Number(Number(v).toFixed(3))) }
-                hAlign: Text.AlignRight
+                hAlign: Text.AlignHCenter
                 onOpenRequested: function(field) { root.openNumPadRequested(field) }
                 onValueCommitted: function(value) { root.pitchEdited(Number(value)) }
             }
@@ -281,7 +281,7 @@ TitledCard {
                 value: root.feed_rate_2
                 validatorObject: dblVal
                 formatter: function (v) { return (v == null || !root.feedEnabled) ? "" : String(Number(Number(v).toFixed(3))) }
-                hAlign: Text.AlignRight
+                hAlign: Text.AlignHCenter
                 onOpenRequested: function(field) { root.openNumPadRequested(field) }
                 onValueCommitted: function(value) { root._edit({feed_rate_2: Number(value)}) }
             }
@@ -292,7 +292,7 @@ TitledCard {
                 value: root.starts
                 validatorObject: IntValidator { bottom: 1 }
                 formatter: function (v) { return (v == null) ? "" : String(Math.round(Number(v))) }
-                hAlign: Text.AlignRight
+                hAlign: Text.AlignHCenter
                 onOpenRequested: function(field) { root.openNumPadRequested(field) }
                 onValueCommitted: function(value) { root.startsEdited(Math.max(1, Math.round(value))) }
             }

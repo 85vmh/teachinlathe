@@ -1,5 +1,5 @@
 // speeds.js — an operation's speeds_and_feeds, as its views read and edit it
-// (SpeedsAndFeeds.qml, SpindleParameters.qml): what it says, with the
+// (SpeedsAndFeeds.qml): what it says, with the
 // defaults it is shown with, and the whole of it with a change made.
 .pragma library
 
