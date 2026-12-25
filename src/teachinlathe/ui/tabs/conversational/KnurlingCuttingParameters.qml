@@ -22,7 +22,7 @@ TitledCard {
     signal openNumPadRequested(var field)
 
     readonly property real doc: _c.doc !== undefined ? Number(_c.doc) : 0.0
-    readonly property real retract: _c.retract !== undefined ? Number(_c.retract) : 0.0
+    readonly property real toolClearance: _c.tool_clearance !== undefined ? Number(_c.tool_clearance) : 0.0
     readonly property int grooves_count: Math.max(1, Math.round(_c.grooves_count !== undefined ? Number(_c.grooves_count) : 1))
 
     DoubleValidator { id: dblVal; notation: DoubleValidator.StandardNotation }
@@ -60,17 +60,17 @@ TitledCard {
         }
         Label { text: "(mm/radius)"; font.pixelSize: Theme.fontBody }
 
-        Label { text: "Retract"; font.pixelSize: Theme.fontBody }
+        Label { text: "Tool Clearance"; font.pixelSize: Theme.fontBody }
         NumpadField {
             Layout.preferredWidth: 100
-            settingName: "knurling.retract"
-            value: root.retract
+            settingName: "knurling.tool_clearance"
+            value: root.toolClearance
             validatorObject: dblVal
             formatter: function(v) { return (v == null) ? "" : Number(v).toFixed(3) }
             hAlign: Text.AlignRight
             onOpenRequested: function(field) { root.openNumPadRequested(field) }
-            onValueCommitted: function(value) { root.edited({ retract: Number(value) }) }
+            onValueCommitted: function(value) { root.edited({ tool_clearance: Math.abs(Number(value)) }) }
         }
-        Label { text: "(mm)"; font.pixelSize: Theme.fontBody }
+        Label { text: "(mm/radius)"; font.pixelSize: Theme.fontBody }
     }
 }

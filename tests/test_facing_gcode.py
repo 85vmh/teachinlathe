@@ -19,7 +19,7 @@ if str(SRC) not in sys.path:
 
 from teachinlathe.conversational.model.data_types import (  # noqa: E402
     CuttingParameters, Facing, GeometryParameters, InspectPosition, M1Parameters,
-    SpindleMode, SpeedsAndFeeds,
+    SpindleMode, SpeedsAndFeeds, ToolClearance,
 )
 from teachinlathe.conversational.gcode.operations.facing \
     import facing_preview, facing_toolpath, generate_facing_gcode  # noqa: E402
@@ -35,7 +35,7 @@ def facing(doc=1.0, retract=2.0, optional=False, new_datum=False, include_m1=Fal
         is_optional_block=optional,
         speedsAndFeeds=SpeedsAndFeeds(
             direction=SpindleDirection.M4, mode=SpindleMode.RPM, rpm_value=1200, feed_rate=0.1),
-        cuttingParameters=CuttingParameters(retract=retract, doc=doc),
+        cuttingParameters=CuttingParameters(toolClearance=ToolClearance(x=retract, z=retract), doc=doc),
         geometryParameters=GeometryParameters(
             xStart=X_START, zStart=Z_START, xEnd=X_END, zEnd=Z_END),
         m1Parameters=M1Parameters(
@@ -138,7 +138,8 @@ def test_no_m1_handling_unless_it_is_included():
 
 def test_m1_handling_after_every_pass_but_the_last():
     """At G30 (P2), the tool at X Start on the face just cut: where the remap
-    of M1 brings it back to."""
+    of M1 brings it back to - outside the part, so straight from there, with
+    no clearance point given (Q, R)."""
     lines = generate_facing_gcode(facing(doc=1.0, include_m1=True))
     stops = [i for i, line in enumerate(lines) if line.startswith("M1")]
     assert [lines[i] for i in stops] == ["M1 P2 (Pause and move to G30)"] * 2

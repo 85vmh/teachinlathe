@@ -4,7 +4,7 @@ is a SimulatedRunSource (programs.logic.run), shown as every run is
 (``run``, a ProgramRunViewModel): the DRO, the tool box, the timeline, and
 the backplot drawn from it as from the machine (plot_source.SimulationSource).
 This keeps what only a simulation has: the program's text, reading it
-(``loading``, ``error``), Break on M1, Skip Blocks, the rapids through the
+(``loading``, ``error``), Optional Stop, Skip Blocks, the rapids through the
 material, the operation under way.
 """
 
@@ -14,6 +14,7 @@ import os
 from PyQt6.QtCore import QObject, pyqtProperty, pyqtSignal, pyqtSlot
 
 from teachinlathe.programs.logic.run import SimulatedRunSource
+from teachinlathe.programs.model.optional_stop import OptionalStop
 from teachinlathe.simulation.logic.program_run import MarkKind
 from teachinlathe.ui.tabs.programs.ProgramRunViewModel import ProgramRunViewModel
 from teachinlathe.ui.tabs.programs.gcode_viewer.GCodeSyntaxHighlighter import GCodeSyntaxHighlighter
@@ -41,17 +42,18 @@ class SimulateViewModel(QObject):
         self._run = ProgramRunViewModel(self._source, lambda: SimulationSource(self._source, thread_plans), self)
         self._source.loadingChanged.connect(self.loadingChanged)
         self._source.errorChanged.connect(self.errorChanged)
+        self._source.optionalStopChanged.connect(self._on_optional_stop_changed)
         self._source.runChanged.connect(self.runChanged)
         self._source.changed.connect(self.momentChanged)
         self._content = ""
         self._highlighter = GCodeSyntaxHighlighter(self)
 
-    def open(self, ngc_path: str, json_path: str = "", optional_stop: bool = False,
+    def open(self, ngc_path: str, json_path: str = "", optional_stop: OptionalStop = OptionalStop.OFF,
              block_delete: bool = False):
         """A simulation of ``ngc_path``: its stock from the conversational
-        program at ``json_path``, if any, Break on M1 as on the machine."""
+        program at ``json_path``, if any, Optional Stop as on the machine."""
         self._content = _read(ngc_path)
-        self._highlighter.set_optional_stop(bool(optional_stop))
+        self._highlighter.set_optional_stop(OptionalStop(optional_stop).stops)
         self._highlighter.set_block_delete(bool(block_delete))
         self._source.open(ngc_path, json_path, optional_stop, block_delete)
         self.fileChanged.emit()
@@ -70,18 +72,22 @@ class SimulateViewModel(QObject):
     @pyqtSlot(QObject)
     def attachHighlighter(self, quick_document):
         """The code's colours, as the Programs screen's: M1s greyed while
-        Break on M1 is off."""
+        Optional Stop is off."""
         self._highlighter.attach(quick_document)
 
-    @pyqtSlot(bool)
-    def setOptionalStop(self, on):
-        """Break on M1: the program read again - an M1's remap takes another
-        way with it on - from where it is."""
-        on = bool(on)
-        if on == self._source.optional_stop:
-            return
-        self._highlighter.set_optional_stop(on)
-        self._source.set_optional_stop(on)
+    @pyqtSlot()
+    def tapOptionalStop(self):
+        """The button tapped: OFF goes ONCE, ONCE and ON go OFF."""
+        self._source.set_optional_stop(self._source.optional_stop.tapped())
+
+    @pyqtSlot()
+    def holdOptionalStop(self):
+        """The button held: ON, for every M1."""
+        self._source.set_optional_stop(OptionalStop.ON)
+
+    def _on_optional_stop_changed(self):
+        # tapped, held, or ONCE spent at an M1 (SimulatedRunSource.cycle_start)
+        self._highlighter.set_optional_stop(self._source.optional_stop.stops)
         self.optionalStopChanged.emit()
 
     @pyqtSlot(bool)
@@ -127,9 +133,10 @@ class SimulateViewModel(QObject):
         run = self._source.run
         return [{"time": c.time} for c in run.collisions] if run is not None else []
 
-    @pyqtProperty(bool, notify=optionalStopChanged)
-    def optionalStop(self):
-        return self._source.optional_stop
+    @pyqtProperty(int, notify=optionalStopChanged)
+    def optionalStopMode(self):
+        """Optional Stop, for QML: an OptionalStop value (OptionalStop.ONCE)."""
+        return self._source.optional_stop.value
 
     @pyqtProperty(bool, notify=blockDeleteChanged)
     def blockDelete(self):

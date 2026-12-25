@@ -1,7 +1,7 @@
 """What a new operation starts with from the last ones of its type.
 
 Some fields of the operation last edited - the spindle mode and speeds, the
-feeds, Pause to Inspect, the passes, the AP, the stock to leave, the retract,
+feeds, Pause to Inspect, the passes, the AP, the stock to leave, the tool clearance,
 a drill's peck - are what the next operation of the same type starts with,
 so that only what is new about it is typed in. They are kept per type of
 operation (``defaults_key``), a Profile Roughing's and a Profile Contour's
@@ -31,20 +31,20 @@ _STOCK = ("stock_to_leave", ("radial", "axial"))
 #: Per operation type: the fields remembered, as (section, (field, ...)) -
 #: a section None for a field at the operation's top level.
 REMEMBERED: Dict[str, Tuple[Tuple[Optional[str], Tuple[str, ...]], ...]] = {
-    "facing": (_SPEEDS, _M1, ("cutting_parameters", ("doc", "retract"))),
+    "facing": (_SPEEDS, _M1, ("cutting_parameters", ("doc", "tool_clearance"))),
     "turning": (_SPEEDS, _M1, _STOCK, ("cutting_parameters", ("ap", "tool_clearance")),
                 ("profile_roughing_strategy", ("pass_type",))),
-    "turningFinish": (_SPEEDS, _M1, (None, ("passes_count",))),
-    "profileRoughing": (_SPEEDS, _M1, _STOCK, ("cutting_parameters", ("doc", "retract")),
+    "turningFinish": (_SPEEDS, _M1, (None, ("passes_count", "tool_clearance"))),
+    "profileRoughing": (_SPEEDS, _M1, _STOCK, ("cutting_parameters", ("doc", "tool_clearance")),
                         ("profile_roughing_strategy", ("pass_type", "diagonal_angle"))),
-    "profileContour": (_SPEEDS, _M1, (None, ("passes_count",))),
+    "profileContour": (_SPEEDS, _M1, (None, ("passes_count", "tool_clearance"))),
     "drilling": (_SPEEDS, _M1, ("drilling_parameters", ("peck_depth", "tool_clearance"))),
     "tapping": (_SPEEDS,),
-    "parting": (_SPEEDS, ("parting_parameters", ("x_clearance",))),
-    "grooveRoughing": (_SPEEDS, _M1, _STOCK, ("cutting_parameters", ("peck_depth", "retract"))),
-    "grooveBidirectional": (_SPEEDS, _M1, _STOCK, ("cutting_parameters", ("doc", "retract"))),
-    "grooveFinishing": (_SPEEDS, ("cutting_parameters", ("retract",))),
-    "knurling": (_SPEEDS, _M1, ("cutting_parameters", ("doc", "retract"))),
+    "parting": (_SPEEDS, ("parting_parameters", ("tool_clearance",))),
+    "grooveRoughing": (_SPEEDS, _M1, _STOCK, ("cutting_parameters", ("peck_depth", "tool_clearance"))),
+    "grooveBidirectional": (_SPEEDS, _M1, _STOCK, ("cutting_parameters", ("doc", "tool_clearance"))),
+    "grooveFinishing": (_SPEEDS, ("cutting_parameters", ("tool_clearance",))),
+    "knurling": (_SPEEDS, _M1, ("cutting_parameters", ("doc", "tool_clearance"))),
 }
 
 #: The types remembered apart for an OD and an ID profile.

@@ -34,7 +34,13 @@ Item {
     readonly property real xEnd: Number(_gp.x_end || 0)
     readonly property real zEnd: Number(_gp.z_end || 0)
     readonly property real doc: Number(_cp.doc || 0)
-    readonly property real toolClearance: Number(_cp.retract || 0)
+    readonly property var _clearance: _cp.tool_clearance || ({})
+    readonly property real clearanceX: Number(_clearance.x || 0)
+    readonly property real clearanceZ: Number(_clearance.z || 0)
+    // where the tool stands before and after: P1 plus the tool clearance
+    readonly property var _toolStart: editor.toolStart
+    readonly property real toolX: Number(_toolStart.x)
+    readonly property real toolZ: Number(_toolStart.z)
     readonly property bool zEndBecomesNewZ0: !!op.z_end_becomes_new_z0
     readonly property real stockDiameter: Number(workpiece && workpiece.external_diameter) > 0
                                           ? Number(workpiece.external_diameter) : Math.abs(xStart)
@@ -96,8 +102,7 @@ Item {
                     w.faced_to = root.zEnd
                     return w
                 }
-                startPosition: ({ x: root.xStart + 2 * root.toolClearance,
-                                  z: root.zStart + root.toolClearance })
+                startPosition: ({ x: root.toolX, z: root.toolZ })
                 endPosition:   ({ x: root.xEnd,   z: root.zEnd })
                 roughingPreview: root.facingPreview
                 startPositionArrowRect: null
@@ -147,7 +152,7 @@ Item {
                 // the drawing is fitted into what the widest leaves free.
                 readonly property real boxWidth: Math.max(docBox.implicitWidth, z0Check.implicitWidth,
                                                           endBox.implicitWidth, startBox.implicitWidth,
-                                                          retractBox.implicitWidth)
+                                                          clearanceBox.implicitWidth)
                 readonly property real boxGap: profileCanvas.tickBand
                 fitInsetRight: boxWidth + profileCanvas.tickBand
 
@@ -169,8 +174,7 @@ Item {
                     if (!canvasTool.drawn) return []
                     var pts = canvasTool.outlineFromTip, out = []
                     for (var i = 0; i < pts.length; i++)
-                        out.push({ x: root.xStart + 2 * root.toolClearance + 2 * pts[i].y,
-                                   z: root.zStart + root.toolClearance + pts[i].x })
+                        out.push({ x: root.toolX + 2 * pts[i].y, z: root.toolZ + pts[i].x })
                     return out
                 }
                 onFitExtraPositionsChanged: if (!_manualView) _scheduleFit()
@@ -179,22 +183,21 @@ Item {
                     inset: profileCanvas.tickBand
                     view: root.toolCard && root.toolCard.view ? root.toolCard.view : null
                     pxPerMm: profileCanvas._scale
-                    tipX: profileCanvas._cx(root.zStart + root.toolClearance)
-                    tipY: profileCanvas._cy(root.xStart + 2 * root.toolClearance)
+                    tipX: profileCanvas._cx(root.toolZ)
+                    tipY: profileCanvas._cy(root.toolX)
                 }
 
-                // top to bottom: Tool Clearance (retract), P1, Ap, P2 and its Z0
+                // top to bottom: Tool Clearance, P1, Ap, P2 and its Z0
                 // option; all position cards use the same labels and teach-in UI
-                DepthOfCutBox {
-                    id: retractBox
+                ToolClearanceBox {
+                    id: clearanceBox
                     x: profileCanvas.width - width - profileCanvas.boxGap
                     y: profileCanvas.boxGap
-                    showDoc: false
-                    retractLabel: "Tool Clearance"
-                    docColor: profileCanvas.feedColor
-                    retractColor: profileCanvas.rapidColor
-                    retract: root.toolClearance
-                    onRetractEdited: function(value) { root.editCutting({ retract: value }) }
+                    clearanceColor: profileCanvas.rapidColor
+                    settingPrefix: "facing"
+                    xValue: root.clearanceX
+                    zValue: root.clearanceZ
+                    onClearanceEdited: function(patch) { root.editCutting({ tool_clearance: patch }) }
                     onOpenNumPadRequested: function(field) { root.openNumPadRequested(field) }
                 }
 
@@ -203,7 +206,7 @@ Item {
                     point: 1
                     settingPrefix: "facing"
                     x: profileCanvas.width - width - profileCanvas.boxGap
-                    y: retractBox.y + retractBox.height + Theme.spacingSmall
+                    y: clearanceBox.y + clearanceBox.height + Theme.spacingSmall
                     xValue: root.xStart
                     zValue: root.zStart
                     onFieldEdited: function(axis, value) {
@@ -216,9 +219,7 @@ Item {
                     id: docBox
                     x: profileCanvas.width - width - profileCanvas.boxGap
                     y: startBox.y + startBox.height + Theme.spacingSmall
-                    showRetract: false
                     docColor: profileCanvas.feedColor
-                    retractColor: profileCanvas.rapidColor
                     doc: root.doc
                     onDocEdited: function(value) { root.editCutting({ doc: value }) }
                     onOpenNumPadRequested: function(field) { root.openNumPadRequested(field) }

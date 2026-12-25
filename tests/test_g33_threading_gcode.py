@@ -60,7 +60,7 @@ def _op(**overrides):
         "z_start": 0.0,
         "z_end": -12.0,
         "initial_doc": 1.0,
-        "retract": 1.0,
+        "tool_clearance": 0.5,
         "spring_passes": 0,
         "minimum_radial_increment": 0.0,
         "taper_type": 0,

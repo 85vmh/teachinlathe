@@ -26,7 +26,9 @@ Item {
     readonly property real ap: Number(_cp.ap === undefined ? 0.5 : _cp.ap)
     readonly property string passType: op.profile_roughing_strategy && op.profile_roughing_strategy.pass_type
                                        ? String(op.profile_roughing_strategy.pass_type) : "axial"
-    readonly property real clearance: Number(_cp.tool_clearance === undefined ? 1 : _cp.tool_clearance)
+    readonly property var _clearance: _cp.tool_clearance || ({})
+    readonly property real clearanceX: Number(_clearance.x || 0)
+    readonly property real clearanceZ: Number(_clearance.z || 0)
     readonly property real stockRadial: Number(_st.radial || 0)
     readonly property real stockAxial: Number(_st.axial || 0)
     readonly property var startBlend: _gp.start_blend || _noBlend
@@ -192,15 +194,15 @@ Item {
                                 onPassTypeEdited: function(value) { root.editor.edit({ profile_roughing_strategy: { profiling_type: "od", pass_type: value } }) }
                             }
 
-                            DimensionBox {
+                            ToolClearanceBox {
                                 id: clearanceBox
                                 Layout.alignment: Qt.AlignRight
-                                label: "Tool Clearance"
-                                dimensionColor: profileCanvas.rapidColor
-                                settingName: "turning.tool_clearance"
-                                value: root.clearance
+                                clearanceColor: profileCanvas.rapidColor
+                                settingPrefix: "turning"
+                                xValue: root.clearanceX
+                                zValue: root.clearanceZ
                                 onOpenNumPadRequested: function(field) { root.openNumPadRequested(field) }
-                                onValueEdited: function(value) { root.editCutting({ tool_clearance: value }) }
+                                onClearanceEdited: function(patch) { root.editCutting({ tool_clearance: patch }) }
                             }
                             TurningPointBox {
                                 id: p1Box

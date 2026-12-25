@@ -500,15 +500,71 @@ class M1Parameters:
 
 # ---------------------- Cutting / Geometry Parameters ------------------------
 
+def clearance_distance(value) -> float:
+    """A tool clearance as an operation keeps it: a distance, never negative."""
+    return abs(float(value or 0.0))
+
+
+@dataclass
+class ToolClearance:
+    """Where an operation's tool goes to at a rapid before it starts, and
+    out to before it is done or goes to G28 / G30 at a Pause to Inspect:
+    off the operation's start point (P1) - ``x`` on the radius, out of the
+    material (outward for OD, toward the axis for ID), ``z`` toward Z+.
+    Both distances, never negative."""
+    x: float = 0.0
+    z: float = 0.0
+
+    @staticmethod
+    def from_dict(data) -> "ToolClearance":
+        data = data if isinstance(data, dict) else {}
+        return ToolClearance(x=clearance_distance(data.get("x")), z=clearance_distance(data.get("z")))
+
+    def to_dict(self) -> Dict[str, Any]:
+        return {"x": float(self.x), "z": float(self.z)}
+
+    def point_off(self, x_start: float, z_start: float, is_id: bool = False) -> Tuple[float, float]:
+        """The clearance point off P1 (``x_start`` - a diameter -,
+        ``z_start``): where the operation places the tool before it starts
+        and after it is done, and comes out to before a Pause to Inspect at
+        G28 / G30. X on the radius, toward the axis for ID; Z toward Z+."""
+        dx = 2 * float(self.x)
+        x = float(x_start) - dx if is_id else float(x_start) + dx
+        return x, float(z_start) + float(self.z)
+
+
 @dataclass
 class CuttingParameters:
-    retract: float
+    """Facing's and Profile Roughing's: the depth of cut and the tool
+    clearance off P1."""
+    toolClearance: ToolClearance
     doc: float = 0.0
 
     @staticmethod
     def from_dict(data: Dict[str, Any]) -> "CuttingParameters":
         return CuttingParameters(
-            retract=float(data.get("retract", 0.0)),
+            toolClearance=ToolClearance.from_dict(data.get("tool_clearance")),
+            doc=float(data.get("doc", 0.0) or 0.0),
+        )
+
+    def to_dict(self) -> Dict[str, Any]:
+        return {
+            "doc": float(self.doc),
+            "tool_clearance": self.toolClearance.to_dict(),
+        }
+
+
+@dataclass
+class ProfilingCuttingParameters:
+    """G7x Profiling's: the depth of cut, and ``retract`` - G71's R, how far
+    off each cut it retracts."""
+    retract: float
+    doc: float = 0.0
+
+    @staticmethod
+    def from_dict(data: Dict[str, Any]) -> "ProfilingCuttingParameters":
+        return ProfilingCuttingParameters(
+            retract=float(data.get("retract", 0.0) or 0.0),
             doc=float(data.get("doc", 0.0) or 0.0),
         )
 
@@ -522,21 +578,22 @@ class CuttingParameters:
 @dataclass
 class KnurlingCuttingParameters:
     doc: float
-    retract: float
+    #: off X Start, on the radius: where the knurl comes out to
+    toolClearance: float
     groovesCount: int
 
     @staticmethod
     def from_dict(data: Dict[str, Any]) -> "KnurlingCuttingParameters":
         return KnurlingCuttingParameters(
             doc=float(data.get("doc", 0.0) or 0.0),
-            retract=float(data.get("retract", 0.0) or 0.0),
+            toolClearance=clearance_distance(data.get("tool_clearance")),
             groovesCount=int(data.get("grooves_count", 1) or 1),
         )
 
     def to_dict(self) -> Dict[str, Any]:
         return {
             "doc": float(self.doc),
-            "retract": float(self.retract),
+            "tool_clearance": float(self.toolClearance),
             "grooves_count": int(self.groovesCount),
         }
 
@@ -544,21 +601,21 @@ class KnurlingCuttingParameters:
 @dataclass
 class GrooveRoughingCuttingParameters:
     peckDepth: float
-    retract: float
+    toolClearance: ToolClearance
     dwellTime: float
 
     @staticmethod
     def from_dict(data: Dict[str, Any]) -> "GrooveRoughingCuttingParameters":
         return GrooveRoughingCuttingParameters(
             peckDepth=float(data.get("peck_depth", 0.0) or 0.0),
-            retract=float(data.get("retract", 0.0) or 0.0),
+            toolClearance=ToolClearance.from_dict(data.get("tool_clearance")),
             dwellTime=float(data.get("dwell_time", 0.0) or 0.0),
         )
 
     def to_dict(self) -> Dict[str, Any]:
         return {
             "peck_depth": float(self.peckDepth),
-            "retract": float(self.retract),
+            "tool_clearance": self.toolClearance.to_dict(),
             "dwell_time": float(self.dwellTime),
         }
 
@@ -566,42 +623,42 @@ class GrooveRoughingCuttingParameters:
 @dataclass
 class GrooveBidirectionalCuttingParameters:
     """How a BiDirectional Grooving cuts: ``doc`` how much deeper each pass
-    along Z goes (on the radius), ``retract`` the clearance out from the
-    start diameter it starts at and backs off to, ``dwellTime`` how long it
-    stays after each plunge down a flank."""
+    along Z goes (on the radius), ``toolClearance`` out from the start
+    diameter it starts at and backs off to (X) and in front of the part (Z),
+    ``dwellTime`` how long it stays after each plunge down a flank."""
     doc: float
-    retract: float
+    toolClearance: ToolClearance
     dwellTime: float
 
     @staticmethod
     def from_dict(data: Dict[str, Any]) -> "GrooveBidirectionalCuttingParameters":
         return GrooveBidirectionalCuttingParameters(
             doc=float(data.get("doc", 0.0) or 0.0),
-            retract=float(data.get("retract", 0.0) or 0.0),
+            toolClearance=ToolClearance.from_dict(data.get("tool_clearance")),
             dwellTime=float(data.get("dwell_time", 0.0) or 0.0),
         )
 
     def to_dict(self) -> Dict[str, Any]:
         return {
             "doc": float(self.doc),
-            "retract": float(self.retract),
+            "tool_clearance": self.toolClearance.to_dict(),
             "dwell_time": float(self.dwellTime),
         }
 
 
 @dataclass
 class GrooveFinishingCuttingParameters:
-    retract: float
+    toolClearance: ToolClearance
 
     @staticmethod
     def from_dict(data: Dict[str, Any]) -> "GrooveFinishingCuttingParameters":
         return GrooveFinishingCuttingParameters(
-            retract=float(data.get("retract", 0.0) or 0.0),
+            toolClearance=ToolClearance.from_dict(data.get("tool_clearance")),
         )
 
     def to_dict(self) -> Dict[str, Any]:
         return {
-            "retract": float(self.retract),
+            "tool_clearance": self.toolClearance.to_dict(),
         }
 
 
@@ -722,7 +779,8 @@ class PartingParameters:
     xEnd: float = 0.0
     zPos: float = 0.0
     second_feed_x_pos: float = 0.0
-    x_clearance: float = 1.0
+    #: off X Start, on the radius: where the blade starts and comes out to
+    toolClearance: float = 1.0
 
     @staticmethod
     def from_dict(data: Dict[str, Any]) -> "PartingParameters":
@@ -731,7 +789,7 @@ class PartingParameters:
             xEnd=float(data.get("x_end", 0.0) or 0.0),
             zPos=float(data.get("z_pos", 0.0) or 0.0),
             second_feed_x_pos=float(data.get("second_feed_x_pos", 0.0) or 0.0),
-            x_clearance=float(data.get("x_clearance", 1.0) or 1.0),
+            toolClearance=clearance_distance(data.get("tool_clearance", 1.0)),
         )
 
     def to_dict(self) -> Dict[str, Any]:
@@ -740,7 +798,7 @@ class PartingParameters:
             "x_end": float(self.xEnd),
             "z_pos" : float(self.zPos),
             "second_feed_x_pos": float(self.second_feed_x_pos),
-            "x_clearance": float(self.x_clearance),
+            "tool_clearance": float(self.toolClearance),
         }
         return out
 
@@ -1015,18 +1073,18 @@ class TurningGeometryParameters:
 @dataclass
 class TurningCuttingParameters:
     ap: float = 0.0
-    toolClearance: float = 0.0
+    toolClearance: ToolClearance = field(default_factory=ToolClearance)
 
     @staticmethod
     def from_dict(data: Dict[str, Any]) -> "TurningCuttingParameters":
         data = data if isinstance(data, dict) else {}
         return TurningCuttingParameters(
             ap=float(data.get("ap", 0.0) or 0.0),
-            toolClearance=abs(float(data.get("tool_clearance", 0.0) or 0.0)),
+            toolClearance=ToolClearance.from_dict(data.get("tool_clearance")),
         )
 
     def to_dict(self) -> Dict[str, Any]:
-        return {"ap": float(self.ap), "tool_clearance": float(self.toolClearance)}
+        return {"ap": float(self.ap), "tool_clearance": self.toolClearance.to_dict()}
 
 
 @dataclass
@@ -1103,6 +1161,8 @@ class TurningFinish(TurnableOperation):
     #: whether the initial stock is kept to the Turning's stock to leave
     #: (complete_operations); edited, it is not
     stockInherited: bool = True
+    #: off P1: where it starts and ends
+    toolClearance: ToolClearance = field(default_factory=ToolClearance)
 
     @staticmethod
     def from_dict(data: Dict[str, Any]) -> "TurningFinish":
@@ -1125,12 +1185,14 @@ class TurningFinish(TurnableOperation):
             m1Parameters=M1Parameters.from_dict(data.get("m1_parameters", {})),
             passesCount=passes_count(data.get("passes_count", 1)),
             stockInherited=bool(data.get("initial_stock_inherited", True)),
+            toolClearance=ToolClearance.from_dict(data.get("tool_clearance")),
         )
 
     def to_dict(self) -> Dict[str, Any]:
         base = super().to_dict()
         self._add_speeds_and_feeds_to(base)
         base.update({
+            "tool_clearance": self.toolClearance.to_dict(),
             "parent_order": int(self.parentOrder),
             "p1_x": float(self.p1X), "p1_z": float(self.p1Z),
             "initial_stock_to_leave": self.initialStockToLeave.to_dict(),
@@ -1646,14 +1708,14 @@ class DefineRadialProfile(Operation):
 
 @dataclass
 class Profiling(TurnableOperation):
-    cuttingParameters: CuttingParameters
+    cuttingParameters: ProfilingCuttingParameters
     profilingParameters: ProfilingParameters
     profilingOptions: ProfilingOptions
 
     @classmethod
     def from_dict(cls, data: dict) -> "Profiling":
         speeds_and_feeds = TurnableOperation._parse_speeds_and_feeds(data)
-        cutting_parameters = CuttingParameters.from_dict(data.get("cutting_parameters", {}))
+        cutting_parameters = ProfilingCuttingParameters.from_dict(data.get("cutting_parameters", {}))
         profiling_parameters = ProfilingParameters.from_dict(data.get("profiling_parameters", {}))
         profiling_options = ProfilingOptions.from_dict(data.get("profiling_options", {}))
 
@@ -1760,6 +1822,8 @@ class ProfileContour(TurnableOperation):
     #: whether the initial stock is kept to what the Profile Roughing above
     #: it on its profile leaves (complete_operations); edited, it is not
     stockInherited: bool = True
+    #: off P1: where it starts, and goes back to between the passes
+    toolClearance: ToolClearance = field(default_factory=ToolClearance)
 
     @classmethod
     def from_dict(cls, data: dict) -> "ProfileContour":
@@ -1781,6 +1845,7 @@ class ProfileContour(TurnableOperation):
             passesCount=passes_count(data.get("passes_count", 1)),
             m1Parameters=m1_parameters,
             stockInherited=bool(data.get("initial_stock_inherited", True)),
+            toolClearance=ToolClearance.from_dict(data.get("tool_clearance")),
         )
 
     def to_dict(self) -> Dict[str, Any]:
@@ -1789,6 +1854,7 @@ class ProfileContour(TurnableOperation):
         base.update({
             "profiling_parameters": self.profilingParameters.to_dict(),
             "profile_contour_strategy": self.profileContourStrategy.to_dict(),
+            "tool_clearance": self.toolClearance.to_dict(),
             "initial_stock_to_leave": self.initialStockToLeave.to_dict(),
             "initial_stock_inherited": bool(self.stockInherited),
             "passes_count": int(self.passesCount),
@@ -2033,7 +2099,9 @@ class Threading(TurnableOperation):
     z_start: float
     z_end: float
     initial_doc: float
-    retract: float
+    #: off the thread's diameter, on the radius: where each pass starts and
+    #: comes out to
+    tool_clearance: float
     spring_passes: int
     depth_degression: float
     taper_type: int
@@ -2058,7 +2126,7 @@ class Threading(TurnableOperation):
             z_start=float(d["z_start"]),
             z_end=float(d["z_end"]),
             initial_doc=float(d.get("initial_doc", 0.0)),
-            retract=float(d["retract"]),
+            tool_clearance=clearance_distance(d.get("tool_clearance")),
             spring_passes=int(d.get("spring_passes", 0)),
             depth_degression=float(d.get("depth_degression", 1.0)),
             taper_type=int(d.get("taper_type", 0)),
@@ -2077,7 +2145,7 @@ class Threading(TurnableOperation):
             "z_start": self.z_start,
             "z_end": self.z_end,
             "initial_doc": self.initial_doc,
-            "retract": self.retract,
+            "tool_clearance": self.tool_clearance,
             "spring_passes": self.spring_passes,
             "depth_degression": self.depth_degression,
             "taper_type": self.taper_type,
@@ -2101,7 +2169,9 @@ class G33Threading(TurnableOperation):
     z_start: float
     z_end: float
     initial_doc: float
-    retract: float
+    #: off the thread's diameter, on the radius: where each pass starts and
+    #: comes out to
+    tool_clearance: float
     spring_passes: int
     minimum_radial_increment: float
     taper_type: int
@@ -2130,7 +2200,7 @@ class G33Threading(TurnableOperation):
             z_start=float(d["z_start"]),
             z_end=float(d["z_end"]),
             initial_doc=float(d.get("initial_doc", 0.0)),
-            retract=float(d["retract"]),
+            tool_clearance=clearance_distance(d.get("tool_clearance")),
             spring_passes=int(d.get("spring_passes", 0)),
             minimum_radial_increment=float(d.get("minimum_radial_increment", 0.0)),
             taper_type=int(d.get("taper_type", 0)),
@@ -2154,7 +2224,7 @@ class G33Threading(TurnableOperation):
             "z_start": self.z_start,
             "z_end": self.z_end,
             "initial_doc": self.initial_doc,
-            "retract": self.retract,
+            "tool_clearance": self.tool_clearance,
             "spring_passes": self.spring_passes,
             "minimum_radial_increment": self.minimum_radial_increment,
             "taper_type": self.taper_type,
@@ -2464,9 +2534,12 @@ class ProfileContourConfig:
     #: P1, X a diameter
     x_start: float
     z_start: float
-    #: the start point off P1, on both axes: a Turning-Finish's fixed
-    #: clearance; a Profile Contour starts at P1
+    #: how far off the contour the tool retracts (the planner's retract): a
+    #: Turning-Finish's fixed one; none for a Profile Contour
     retract: float
+    #: where the tool is placed before it starts, and goes back to after
+    #: each pass, (X, a diameter, Z): P1 with the tool clearance off it
+    start_point: Tuple[float, float]
     feed_rate: float
     #: the stock on the part before the first pass, radial and axial
     stock_x: float

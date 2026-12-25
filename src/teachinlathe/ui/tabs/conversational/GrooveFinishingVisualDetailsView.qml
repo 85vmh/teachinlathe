@@ -12,7 +12,7 @@ GrooveDetailsView {
 
     // what an operation saved without a value has: a new one's, as
     // conversational/model/factories.py makes it
-    readonly property var defaults: ({ profileId: 1, strategy: "towards_center", retract: 1.0 })
+    readonly property var defaults: ({ profileId: 1, strategy: "towards_center" })
 
     readonly property var strategies: [
         { label: "Towards Center", value: "towards_center" },
@@ -26,10 +26,8 @@ GrooveDetailsView {
 
     // what the boxes on the canvas show
     readonly property string strategy: _fp.strategy !== undefined ? String(_fp.strategy) : defaults.strategy
-    readonly property real   retract: numberIn(op.cutting_parameters, "retract", defaults.retract)
 
     canvas.startPosition: groovePreview && groovePreview.start ? groovePreview.start : null
-    canvas.clearance: retract
     canvas.boxWidth: Math.max(groovingBox.implicitWidth, clearanceBox.implicitWidth)
 
     GroovingBox {
@@ -45,16 +43,17 @@ GrooveDetailsView {
     }
 
     // how far out from the start diameter the blade starts and backs off to:
-    // the cutting_parameters' retract
-    DimensionBox {
+    // the cutting_parameters' tool clearance X; Z: in front of the part,
+    // where an ID blade comes out of the bore to pause
+    ToolClearanceBox {
         id: clearanceBox
         x: root.canvas.width - width - root.canvas.boxGap
         y: groovingBox.y + groovingBox.height + root.canvas.boxGap
-        label: "Clearance"
-        dimensionColor: root.canvas.clearanceColor
-        settingName: "groove_finishing.clearance"
-        value: root.retract
-        onValueEdited: function(value) { root.editCutting({ retract: Math.abs(value) }) }
+        clearanceColor: root.canvas.clearanceColor
+        settingPrefix: "groove_finishing"
+        xValue: root.clearanceX
+        zValue: root.clearanceZ
+        onClearanceEdited: function(patch) { root.editCutting({ tool_clearance: patch }) }
         onOpenNumPadRequested: function(field) { root.openNumPadRequested(field) }
     }
 }

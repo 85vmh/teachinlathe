@@ -1,7 +1,8 @@
 import QtQuick
 import theme
 
-// The box of a limit - a tool limit, the tailstock's, the workholding's.
+// The box of a limit - a tool limit, the tailstock's, the workholding's, the
+// Programs screen's feed at a 0% override (ProgramsToolFeedSpeed).
 // While the axis is on it (reached) its border flashes: from the border it
 // has otherwise to the reached one - red, thick, glowing round the box - and
 // back, a whole flash in flashDurationMs, for as long as it stays there.

@@ -21,6 +21,7 @@ from PyQt6.QtCore import QElapsedTimer, QTimer, pyqtSignal
 
 from teachinlathe.programs.logic.run.run_source import ProgramRunSource
 from teachinlathe.programs.model.excursions import Excursions
+from teachinlathe.programs.model.optional_stop import OptionalStop
 from teachinlathe.programs.model.run_moment import MotionReadout, RunMark, RunMoment, RunState
 from teachinlathe.programs.model.tool_changes import NextTool
 from teachinlathe.simulation.logic.program_run import MarkKind
@@ -39,6 +40,8 @@ class SimulatedRunSource(ProgramRunSource):
     loadingChanged = pyqtSignal()
     #: Why there is no run, or why it stops short ("" with nothing to say).
     errorChanged = pyqtSignal()
+    #: Optional Stop changed: ONCE spent at an M1.
+    optionalStopChanged = pyqtSignal()
 
     seekable = True
     speeds = SPEEDS
@@ -51,9 +54,11 @@ class SimulatedRunSource(ProgramRunSource):
         use_case.failed.connect(self._on_failed)
         self._ngc_path = ""
         self._json_path = ""
-        self._optional_stop = False
+        self._optional_stop = OptionalStop.OFF
         self._block_delete = False
         self._loading = False
+        # Cycle Start pressed while the run was read again: it plays once ready
+        self._start_when_ready = False
         self._error = ""
         self._run = None
         self._time = 0.0
@@ -72,14 +77,15 @@ class SimulatedRunSource(ProgramRunSource):
 
     # ── what it plays ────────────────────────────────────────────────────
 
-    def open(self, ngc_path: str, json_path: str = "", optional_stop: bool = False,
+    def open(self, ngc_path: str, json_path: str = "", optional_stop: OptionalStop = OptionalStop.OFF,
              block_delete: bool = False) -> None:
         """A simulation of ``ngc_path``: its stock from the conversational
         program at ``json_path``, if any, Optional Stop as on the machine."""
         self._stop_playing()
         self._ngc_path, self._json_path = ngc_path, json_path
-        self._optional_stop = bool(optional_stop)
+        self._optional_stop = OptionalStop(optional_stop)
         self._block_delete = bool(block_delete)
+        self._start_when_ready = False
         self._run, self._played = None, None
         self._time, self._state, self._waiting_for = 0.0, RunState.IDLE, ""
         self.runChanged.emit()
@@ -90,14 +96,16 @@ class SimulatedRunSource(ProgramRunSource):
         """Left: nothing goes on playing."""
         self._stop_playing()
 
-    def set_optional_stop(self, on: bool) -> None:
+    def set_optional_stop(self, mode: OptionalStop) -> None:
         """Optional Stop: the program read again - an M1's remap takes another
-        way with it on - from where it is."""
-        on = bool(on)
-        if on == self._optional_stop:
+        way with it on - from where it is. ONCE and ON read it the same."""
+        mode = OptionalStop(mode)
+        if mode is self._optional_stop:
             return
-        self._optional_stop = on
-        if self._run is not None and self._state not in (RunState.RUNNING, RunState.HELD):
+        stops_changed = mode.stops != self._optional_stop.stops
+        self._optional_stop = mode
+        self.optionalStopChanged.emit()
+        if stops_changed and self._run is not None and self._state not in (RunState.RUNNING, RunState.HELD):
             self._work_out()
 
     def set_block_delete(self, on: bool) -> None:
@@ -110,7 +118,7 @@ class SimulatedRunSource(ProgramRunSource):
             self._work_out()
 
     @property
-    def optional_stop(self) -> bool:
+    def optional_stop(self) -> OptionalStop:
         return self._optional_stop
 
     @property
@@ -191,11 +199,25 @@ class SimulatedRunSource(ProgramRunSource):
     def cycle_start(self):
         if self._run is None or self._state in (RunState.RUNNING, RunState.HELD):
             return
+        if self._loading:
+            # the program being read again: it plays from where it is once read
+            self._start_when_ready = True
+            return
+        if self._waiting_at_m1() and self._optional_stop is OptionalStop.ONCE:
+            # ONCE spent: the program read again with Optional Stop off - the
+            # M1s after this one go on - and it plays on once read
+            self._start_when_ready = True
+            self.set_optional_stop(OptionalStop.OFF)
+            return
         if self._state is RunState.FINISHED:
             self._time = 0.0
         self._waiting_for = ""
         self._set_state(RunState.RUNNING)
         self._play()
+
+    def _waiting_at_m1(self) -> bool:
+        return (self._state is RunState.WAITING
+                and self._waiting_for == StopKind.OPTIONAL_STOP.value)
 
     def feed_hold(self):
         if self._state is RunState.RUNNING:
@@ -208,6 +230,7 @@ class SimulatedRunSource(ProgramRunSource):
     def cycle_stop(self):
         """Ends the run, back at the start with the stock as it was."""
         self._stop_playing()
+        self._start_when_ready = False
         self._time, self._waiting_for = 0.0, ""
         self._set_state(RunState.IDLE)
         self._show()
@@ -250,7 +273,7 @@ class SimulatedRunSource(ProgramRunSource):
         self._set_error("")
         self._set_loading(True)
         self._use_case.start(
-            self._ngc_path, self._json_path, self._optional_stop, self._block_delete)
+            self._ngc_path, self._json_path, self._optional_stop.stops, self._block_delete)
 
     def _on_ready(self, run):
         # the same program again, Optional Stop changed: where it was, kept by its line
@@ -263,8 +286,12 @@ class SimulatedRunSource(ProgramRunSource):
         self._time = self._time_of_line(line) if line is not None else 0.0
         self.runChanged.emit()
         self._show()
+        if self._start_when_ready:
+            self._start_when_ready = False
+            self.cycle_start()
 
     def _on_failed(self, message):
+        self._start_when_ready = False
         self._set_loading(False)
         self._set_error(message)
 
@@ -300,7 +327,7 @@ class SimulatedRunSource(ProgramRunSource):
         for mark in self._run.marks:
             if mark.kind is not MarkKind.STOP or not before < mark.time <= after:
                 continue
-            if mark.label == StopKind.OPTIONAL_STOP.value and not self._optional_stop:
+            if mark.label == StopKind.OPTIONAL_STOP.value and not self._optional_stop.stops:
                 continue
             return mark
         return None

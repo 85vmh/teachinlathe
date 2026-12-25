@@ -35,29 +35,32 @@ from .profiling.shapes import FAR, _mirror
 from .profiling.tool_shape import ToolShape
 
 
-#: How far off P1 a Turning-Finish starts and ends, on both axes (mm).
-TURNING_FINISH_CLEARANCE = 0.5
+#: How far a Turning-Finish retracts off the contour (mm): the planner's
+#: retract; a Profile Contour's is none.
+TURNING_FINISH_RETRACT = 0.5
 
 
 def parse_profile_contour_config(cut: ProfileCut) -> ProfileContourConfig:
-    """What the Profile Contour or Turning-Finish ``cut`` is planned from: P1
-    - a Profile Contour starts there, a Turning-Finish TURNING_FINISH_CLEARANCE
-    off it - its stock and passes, the feed, which side."""
+    """What the Profile Contour or Turning-Finish ``cut`` is planned from: P1,
+    the clearance point it starts at and goes back to (ToolClearance.point_off), its
+    stock and passes, the feed, which side."""
     op = cut.op
     finish = isinstance(op, TurningFinish)
     if finish:
         x_start, z_start = op.p1X, op.p1Z
     else:
         x_start, z_start = op.profilingParameters.xStart, op.profilingParameters.zStart
+    kind = (ProfilingType.OD if finish
+            else profiling_type(cut, op.profileContourStrategy.profiling_type))
     return ProfileContourConfig(
         x_start=float(x_start), z_start=float(z_start),
-        retract=TURNING_FINISH_CLEARANCE if finish else 0.0,
+        retract=TURNING_FINISH_RETRACT if finish else 0.0,
+        start_point=op.toolClearance.point_off(x_start, z_start, kind is ProfilingType.ID),
         feed_rate=op.speedsAndFeeds.feed,
         stock_x=float(op.initialStockToLeave.stockToLeaveX),
         stock_z=float(op.initialStockToLeave.stockToLeaveZ),
         passes=op.passesCount,
-        profiling_type=(ProfilingType.OD if finish
-                        else profiling_type(cut, op.profileContourStrategy.profiling_type)),
+        profiling_type=kind,
         optional_prefix="/" if op.is_optional_block else "",
     )
 
@@ -104,7 +107,7 @@ def contour_plan_key(cut: ProfileCut) -> str:
     spindle, its place in the program."""
     config = parse_profile_contour_config(cut)
     return plan_key(
-        setup=[config.x_start, config.z_start, config.retract, config.stock_x, config.stock_z,
+        setup=[config.x_start, config.z_start, config.retract, config.start_point, config.stock_x, config.stock_z,
                config.passes, config.profiling_type.value, _contour_pass_type(cut).value,
                _home_z_first(cut)],
         **profile_and_tool_key(cut),
@@ -154,7 +157,7 @@ def _plan(cut: ProfileCut) -> ContourPlan:
         return RoughingSetup(
             x_start=config.x_start, z_start=config.z_start, doc=0.0,
             retract=config.retract, stock_x=stock_x, stock_z=stock_z,
-            profiling_type=config.profiling_type,
+            profiling_type=config.profiling_type, start_point=config.start_point,
             pass_type=_contour_pass_type(cut), home_z_first=_home_z_first(cut))
 
     result = ContourPlan()

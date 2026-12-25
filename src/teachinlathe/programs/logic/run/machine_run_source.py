@@ -153,9 +153,10 @@ def _program_line(snapshot) -> int:
 
 
 def _ratio(value) -> float:
-    """An override as a ratio, 1.0 when there is none."""
+    """An override as a ratio, 1.0 when there is none. 0 is one: the axes
+    held at a 0% feed override - not 100%."""
     try:
         ratio = float(value)
     except (TypeError, ValueError):
         return 1.0
-    return ratio if ratio > 0 else 1.0
+    return max(ratio, 0.0)

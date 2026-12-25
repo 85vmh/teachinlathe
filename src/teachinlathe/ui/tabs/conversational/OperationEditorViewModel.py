@@ -24,7 +24,8 @@ from teachinlathe.conversational.logic.program_tools import Scope as ProgramTool
 from teachinlathe.conversational.logic.program_tools import ToolStatus
 from teachinlathe.conversational.model import profile_editing
 from teachinlathe.conversational.model.data_types import (
-    DIAGONAL_ANGLE_RANGE, MAX_PASSES_COUNT, InspectPosition, PredefinedPosition, ThreadForm)
+    DIAGONAL_ANGLE_RANGE, MAX_PASSES_COUNT, InspectPosition, PredefinedPosition, ProfilingType, ThreadForm,
+    ToolClearance)
 
 # Thread depth over pitch, per side, for a 60° thread.
 EXTERNAL_THREAD_HEIGHT_FACTOR = 0.61344
@@ -467,8 +468,31 @@ class ToolOperationEditorViewModel(OperationEditorViewModel):
                            ToolCard.scope_of(scope))
 
 
+def _tool_start(x_start, z_start, clearance, is_id: bool = False) -> dict:
+    """Where the tool is placed before it starts and after it is done,
+    {x (a diameter), z}: P1 - ``x_start``, ``z_start`` - with ``clearance``,
+    an operation's ``tool_clearance`` dict, off it (ToolClearance.point_off)."""
+    x, z = ToolClearance.from_dict(clearance).point_off(float(x_start or 0), float(z_start or 0), is_id)
+    return {"x": x, "z": z}
+
+
 class FacingEditorViewModel(ToolOperationEditorViewModel):
     update_type = "facing"
+
+    #: Where the tool starts changed: the operation.
+    toolStartChanged = pyqtSignal()
+
+    def __init__(self, tab, program, index, operation, parent=None):
+        super().__init__(tab, program, index, operation, parent)
+        self.operationChanged.connect(self.toolStartChanged)
+
+    @pyqtProperty("QVariant", notify=toolStartChanged)
+    def toolStart(self):
+        """Where the tool is placed before it starts and after it is done,
+        {x (a diameter), z}: P1 with the tool clearance off it."""
+        geometry = self._operation.get("geometry_parameters") or {}
+        cutting = self._operation.get("cutting_parameters") or {}
+        return _tool_start(geometry.get("x_start"), geometry.get("z_start"), cutting.get("tool_clearance"))
 
     def _make_preview(self):
         """What facing cuts."""
@@ -522,13 +546,10 @@ class TurningEditorViewModel(ToolOperationEditorViewModel):
     @pyqtProperty("QVariant", notify=turningChanged)
     def toolStart(self):
         """Where the tool is placed before it starts and after it is done,
-        {x (a diameter), z}: P1 with the tool clearance out on both axes."""
-        from teachinlathe.conversational.gcode.operations.profiling.operation_input import roughing_start_point
+        {x (a diameter), z}: P1 with the tool clearance off it."""
         geometry = self._operation.get("geometry_parameters") or {}
         cutting = self._operation.get("cutting_parameters") or {}
-        x, z = roughing_start_point(float(geometry.get("x_start") or 0), float(geometry.get("z_start") or 0),
-                                    float(cutting.get("tool_clearance") or 0), False)
-        return {"x": x, "z": z}
+        return _tool_start(geometry.get("x_start"), geometry.get("z_start"), cutting.get("tool_clearance"))
 
 
 def _stock_inherited(editor) -> bool:
@@ -596,6 +617,13 @@ class TurningFinishEditorViewModel(ToolOperationEditorViewModel):
         finishes - kept to it until it is edited."""
         return _stock_inherited(self)
 
+    @pyqtProperty("QVariant", notify=turningFinishChanged)
+    def toolStart(self):
+        """Where the tool is placed before it starts and after each pass,
+        {x (a diameter), z}: P1 with the tool clearance off it."""
+        op = self._operation
+        return _tool_start(op.get("p1_x"), op.get("p1_z"), op.get("tool_clearance"))
+
     @pyqtProperty(bool, notify=turningFinishChanged)
     def undercutAvailable(self):
         from teachinlathe.conversational.model.data_types import BlendType
@@ -634,6 +662,17 @@ class ProfileFollowingEditorViewModel(ToolOperationEditorViewModel):
         profiles it can cut."""
         return [int(p.profile_id) for p in self._use_case.profiles_before(self._program, self._index)]
 
+    def _tool_start_of(self, clearance, strategy_key: str) -> dict:
+        """Where the tool is placed before it starts and after it is done,
+        {x (a diameter), z}: P1 with ``clearance`` off it - toward the axis
+        for an ID profile: its profile's type, or the one its strategy
+        (``strategy_key``) keeps when there is no profile."""
+        params = self._operation.get("profiling_parameters") or {}
+        kind = (self.profile or {}).get("profile_type") \
+            or (self._operation.get(strategy_key) or {}).get("profiling_type", ProfilingType.OD)
+        return _tool_start(params.get("x_start"), params.get("z_start"), clearance,
+                           ProfilingType(kind) is ProfilingType.ID)
+
 
 class ProfileRoughingEditorViewModel(ProfileFollowingEditorViewModel):
     update_type = "profileRoughing"
@@ -651,15 +690,9 @@ class ProfileRoughingEditorViewModel(ProfileFollowingEditorViewModel):
     @pyqtProperty("QVariant", notify=toolStartChanged)
     def toolStart(self):
         """Where the tool is placed before it starts and after it is done,
-        {x (a diameter), z}: P1 with the tool clearance out on both axes."""
-        from teachinlathe.conversational.gcode.operations.profiling.operation_input import roughing_start_point
-        params = self._operation.get("profiling_parameters") or {}
+        {x (a diameter), z}: P1 with the tool clearance off it."""
         cutting = self._operation.get("cutting_parameters") or {}
-        kind = (self.profile or {}).get("profile_type") \
-            or (self._operation.get("profile_roughing_strategy") or {}).get("profiling_type", "od")
-        x, z = roughing_start_point(float(params.get("x_start") or 0), float(params.get("z_start") or 0),
-                                    float(cutting.get("retract") or 0), str(kind).lower() == "id")
-        return {"x": x, "z": z}
+        return self._tool_start_of(cutting.get("tool_clearance"), "profile_roughing_strategy")
 
     @pyqtProperty("QVariantList", constant=True)
     def diagonalAngleRange(self):
@@ -691,10 +724,19 @@ class ProfileContourEditorViewModel(ProfileFollowingEditorViewModel):
     #: Whether its initial stock is inherited changed: the operation, or the
     #: operations above it.
     stockInheritedChanged = pyqtSignal()
+    #: Where the tool starts changed: the operation, or the profile above it.
+    toolStartChanged = pyqtSignal()
 
     def __init__(self, tab, program, index, operation, parent=None):
         super().__init__(tab, program, index, operation, parent)
         self.operationChanged.connect(self.stockInheritedChanged)
+        self.operationChanged.connect(self.toolStartChanged)
+
+    @pyqtProperty("QVariant", notify=toolStartChanged)
+    def toolStart(self):
+        """Where the tool is placed before it starts and after each pass,
+        {x (a diameter), z}: P1 with the tool clearance off it."""
+        return self._tool_start_of(self._operation.get("tool_clearance"), "profile_contour_strategy")
 
     @pyqtProperty(bool, notify=stockInheritedChanged)
     def stockInherited(self):

@@ -147,7 +147,7 @@ def bidirectional_plan(cut: GrooveCut):
 
     # the outside with its stock: the start diameter
     start_x = start_diameter_of(path, profile_type, radial)
-    safe_x = blade_start_x(start_x, profile_type, abs(op.cuttingParameters.retract))
+    safe_x = blade_start_x(start_x, profile_type, op.cuttingParameters.toolClearance.x)
     r_top = start_x / 2.0
     mouth = _across(obstacle, r_top - MOUTH_DEPTH, z_min, z_max)
     if mouth is None:
@@ -194,7 +194,7 @@ def groove_bidirectional_toolpath(cut: GrooveCut, gcode: GcodeEmitter):
         gcode.error(f"{TITLE} -- {error}")
         return
     dwell_time = op.cuttingParameters.dwellTime
-    clearance = abs(op.cuttingParameters.retract)
+    clearance = op.cuttingParameters.toolClearance.x
     m1 = op.m1Parameters
     # OD only: in from above all the material, and out there to pause
     over = over_x(cut, plan.safe_x, clearance, ProfilingType.OD)

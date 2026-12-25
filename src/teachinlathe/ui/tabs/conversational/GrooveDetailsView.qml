@@ -38,6 +38,12 @@ Item {
     readonly property bool _stockOn: !!op.stock_to_leave_enabled
     readonly property real stockRadial: _stockOn ? numberIn(op.stock_to_leave, "radial", 0) : 0
     readonly property real stockAxial: _stockOn ? numberIn(op.stock_to_leave, "axial", 0) : 0
+    // the tool clearance its Tool Clearance box edits: X out from the start
+    // diameter the blade starts at and backs off to, Z in front of the part,
+    // where an ID blade comes out of the bore to pause
+    readonly property var _clearance: (op.cutting_parameters || {}).tool_clearance || ({})
+    readonly property real clearanceX: numberIn(_clearance, "x", 0)
+    readonly property real clearanceZ: numberIn(_clearance, "z", 0)
     // whether its header has the inspection stop
     property bool hasM1: true
 
@@ -100,6 +106,7 @@ Item {
                 primitives: root.primitives
                 profileType: root.profileType
                 workpiece: root.workpiece
+                clearance: root.clearanceX
                 preview: root.groovePreview
                 startDiameter: root.groovePreview && root.groovePreview.startDiameter != null
                                ? root.groovePreview.startDiameter : 0

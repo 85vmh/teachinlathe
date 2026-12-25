@@ -13,15 +13,15 @@ TAPER_ANGLE = 45.0
 def generate_threading_gcode(op: Threading):
     line_prefix = "/" if op.is_optional_block else ""
 
-    # the retract is + for an external thread, - for an internal one
+    # the tool clearance is + for an external thread, - for an internal one
     if op.location == ThreadLocation.ID:
         x_start = op.minor_diameter
         x_end = op.major_diameter
-        retract = -abs(op.retract)
+        retract = -op.tool_clearance
     else:
         x_start = op.major_diameter
         x_end = op.minor_diameter
-        retract = abs(op.retract)
+        retract = op.tool_clearance
 
     starts = max(1, int(op.starts))
     diameter_diff = abs(x_start - x_end)

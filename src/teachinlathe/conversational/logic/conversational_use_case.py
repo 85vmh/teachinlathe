@@ -77,6 +77,8 @@ from teachinlathe.conversational.model.updaters import (
     apply_m1_update,
     apply_operation_update,
     apply_parting_update,
+    apply_profiling_cutting_update,
+    apply_tool_clearance_update,
     apply_position_details_update,
     apply_profile_contour_strategy_update,
     apply_profile_roughing_strategy_update,
@@ -757,7 +759,7 @@ class ConversationalUseCase:
     def profile_x_start_default(self, program, op_index: int) -> Optional[float]:
         """Where the Profile Roughing or Contour at ``op_index`` starts in X
         when it has no X Start of its own: the profile's largest diameter plus
-        the retract - a roughing of an ID profile, the diameter the profile
+        the tool clearance's X - a roughing of an ID profile, the diameter the profile
         ends on; a contour, plus its initial stock and CONTOUR_START_CLEARANCE.
         None without a profile."""
         from teachinlathe.conversational.gcode.operations.profiling.geometry import path_last_x, path_x_max
@@ -784,7 +786,7 @@ class ConversationalUseCase:
             roughing = self.inherited_stock_source(program, op_index) if op.stockInherited else None
             stock = roughing.stockToLeave if roughing is not None else op.initialStockToLeave
             return x_max + 2 * float(stock.stockToLeaveX) + CONTOUR_START_CLEARANCE
-        return x_max + float(op.cuttingParameters.retract)
+        return x_max + float(op.cuttingParameters.toolClearance.x)
 
     def roughing_preview_job(self, program, op_index: int, cut):
         """What the planning worker's ``profile_roughing_preview`` takes for
@@ -870,6 +872,7 @@ class ConversationalUseCase:
         _set_if_given(op, p, "p1_x", "p1X", float)
         _set_if_given(op, p, "p1_z", "p1Z", float)
         _set_if_given(op, p, "add_undercut", "addUndercut", bool)
+        apply_tool_clearance_update(op, p)
         ConversationalUseCase._update_initial_stock(op, p)
         undercut = p.get("undercut_parameters")
         if isinstance(undercut, dict):
@@ -880,7 +883,7 @@ class ConversationalUseCase:
     @staticmethod
     def _update_profiling(op, p):
         apply_turnable_operation_update(op, p)
-        apply_cutting_update(op.cuttingParameters, p.get("cutting_parameters"))
+        apply_profiling_cutting_update(op.cuttingParameters, p.get("cutting_parameters"))
         apply_profiling_parameters_update(op.profilingParameters, p.get("profiling_parameters"))
         apply_profiling_options_update(op.profilingOptions, p.get("profiling_options"))
 
@@ -906,6 +909,7 @@ class ConversationalUseCase:
         apply_turnable_operation_update(op, p)
         apply_profiling_parameters_update(op.profilingParameters, p.get("profiling_parameters"))
         apply_profile_contour_strategy_update(op.profileContourStrategy, p.get("profile_contour_strategy"))
+        apply_tool_clearance_update(op, p)
         ConversationalUseCase._update_initial_stock(op, p)
         apply_m1_update(op.m1Parameters, p.get("m1_parameters"))
 

@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import math
 from contextlib import contextmanager
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from enum import Enum
 from typing import Iterable, List, Optional, Tuple
 
@@ -42,6 +42,13 @@ class Move:
     pocket: bool = False
     #: the last move of a pass, its retract included: where an M1 stop goes
     pass_end: bool = False
+    #: at a pass's end, inside a bore (ID): the way out from where it ends to
+    #: the operation's clearance point, clear of the part and what is left to
+    #: cut, as (x, z) points, X a diameter, the last the clearance point -
+    #: what a Pause to Inspect at G28 / G30 takes out and back in
+    #: (inspect_stop_out); None when there is no clear way out; () outside
+    #: (OD), where it goes to G28 / G30 straight from where it is
+    exit_route: Optional[Tuple[Tuple[float, float], ...]] = None
     #: a contour move as the profile drawing shows it, (z0, r0, z1, r1): where
     #: the nose touches - along the profile and its stock - rather than the
     #: compensated point the machine is programmed to
@@ -268,6 +275,34 @@ class GcodeEmitter:
         tool comes back here, the spindle started again as it was."""
         from .helpers.m1 import m1_gcode
         self.lines.append(m1_gcode(self.prefix, m1_params))
+
+    def inspect_stop_out(self, m1_params, route):
+        """A Pause to Inspect from inside the work. With the tool waiting at
+        G28 / G30 - which m1_remap.ngc goes to, and comes back from, in a
+        straight line - it is to come out first along ``route``: (x, z)
+        points, X a diameter, each a move along one axis, the last the
+        operation's clearance point. The M1 says where that is and which
+        axis goes first (m1_gcode); the remap goes out and back in that way
+        only when it stops, so nothing here moves - and with Optional Stop
+        off the passes go on as they would without it. Waiting where it is
+        (M1 P0), it stops where it is; with an empty ``route`` (outside the
+        work) it goes to G28 / G30 straight; with None - no clear way out -
+        it waits where it is, and a comment says why (Move.exit_route)."""
+        from teachinlathe.conversational.model.data_types import InspectPosition
+        from .helpers.m1 import inspect_position_int, m1_gcode
+        if inspect_position_int(m1_params) == 0:
+            self.inspect_stop(m1_params)
+            return
+        if route is None:
+            self.note(comment("no clear way out to the clearance point: the tool waits here"))
+            self.inspect_stop(replace(m1_params, inspect_position=InspectPosition.IN_PLACE))
+            return
+        if not route or self.x is None or self.z is None:
+            self.inspect_stop(m1_params)
+            return
+        first = route[0]
+        x_first = float(fmt(first[0])) != self.x
+        self.lines.append(m1_gcode(self.prefix, m1_params, clearance=route[-1], x_first=x_first))
 
     def blank(self):
         self.lines.append("")

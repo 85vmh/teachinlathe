@@ -3,6 +3,7 @@ Card 1.0 Card.qml
 Dropdown 1.0 Dropdown.qml
 singleton Images 1.0 Images.qml
 LedToggleButton 1.0 LedToggleButton.qml
+LimitFrame 1.0 LimitFrame.qml
 ModelCheckBox 1.0 ModelCheckBox.qml
 ModelComboBox 1.0 ModelComboBox.qml
 ModelRadioButton 1.0 ModelRadioButton.qml

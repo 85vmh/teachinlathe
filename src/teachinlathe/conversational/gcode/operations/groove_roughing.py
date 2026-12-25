@@ -271,7 +271,7 @@ def groove_roughing_toolpath(cut: GrooveCut, gcode: GcodeEmitter):
 
     begin_gcode(gcode, op)
     peck_depth = abs(cutting.peckDepth)
-    clearance = abs(cutting.retract)
+    clearance = cutting.toolClearance.x
     dwell_time = cutting.dwellTime
     initial_offset = abs(roughing.initial_offset)
     afterwards_offset = abs(roughing.afterwards_offset)
@@ -326,7 +326,7 @@ def groove_roughing_toolpath(cut: GrooveCut, gcode: GcodeEmitter):
     # in from wherever the blade is, before its first plunge; out to pause
     # after each plunge (Pause to Inspect)
     over = over_x(cut, safe_x, clearance, profile_type)
-    front = front_z(cut, clearance)
+    front = front_z(cut, cutting.toolClearance.z)
     entered = []
 
     def _enter(x, z):
@@ -517,7 +517,7 @@ def groove_roughing_preview(cut: GrooveCut) -> GrooveRoughingPreview:
     # plunges, the blade's and its outline's on the canvas; not the G-code's
     # rapids: the backing off and in of the pecks, and the moves between them
     # inside the groove, are not drawn
-    clearance = abs(op.cuttingParameters.retract)
+    clearance = op.cuttingParameters.toolClearance.x
     blade_x = blade_start_x(start_x, profile_type, clearance)
     rapids = [DrawnLine(blade_x, z, start_x, z) for z in plunges[:2]] if clearance > 0 else []
     return GrooveRoughingPreview(

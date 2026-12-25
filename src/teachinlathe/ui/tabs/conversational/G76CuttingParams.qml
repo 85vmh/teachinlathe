@@ -12,7 +12,7 @@ ColumnLayout {
     property var operation: ({})
     readonly property var _op: operation || {}
     readonly property real initialDoc: Number(_op.initial_doc || 0)
-    readonly property real retract: Number(_op.retract || 0)
+    readonly property real toolClearance: Number(_op.tool_clearance || 0)
     readonly property real compoundAngle: Number(_op.compound_angle || 0)
     readonly property real depthDegression: _op.depth_degression !== undefined ? Number(_op.depth_degression) : 1.0
     readonly property int taperType: Math.round(Number(_op.taper_type || 0))
@@ -50,16 +50,16 @@ ColumnLayout {
 
     RowLayout {
         spacing: Theme.spacing
-        Label { text: "Retract"; font.pixelSize: Theme.fontBody; Layout.alignment: Qt.AlignVCenter; Layout.minimumWidth: 120 }
+        Label { text: "Tool Clearance"; font.pixelSize: Theme.fontBody; Layout.alignment: Qt.AlignVCenter; Layout.minimumWidth: 120 }
         NumpadField {
             Layout.preferredWidth: 110
-            settingName: "threading.x_retract"
+            settingName: "threading.tool_clearance"
             validatorObject: dblVal
-            value: root.retract
+            value: root.toolClearance
             formatter: function(v) { return (v == null) ? "" : Number(v).toFixed(3) }
             hAlign: Text.AlignRight
             onOpenRequested: function(field) { root.openNumPadRequested(field) }
-            onValueCommitted: function(value) { root.edited({ retract: value }) }
+            onValueCommitted: function(value) { root.edited({ tool_clearance: Math.abs(Number(value)) }) }
         }
         Label { text: "(mm)"; font.pixelSize: Theme.fontSmall; Layout.alignment: Qt.AlignVCenter }
     }

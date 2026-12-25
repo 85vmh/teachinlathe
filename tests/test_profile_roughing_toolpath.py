@@ -113,7 +113,7 @@ def operation(profile, pass_type):
     return profile_cut_of({"_resolved_profile": {"profile_type": kind, "profile_primitives": build()},
             "_resolved_cutting_tool": tool,
             "profiling_parameters": {"x_start": x_start, "z_start": z_start},
-            "cutting_parameters": {"doc": doc, "retract": retract},
+            "cutting_parameters": {"doc": doc, "tool_clearance": {"x": retract, "z": retract}},
             "stock_to_leave": {"radial": radial, "axial": axial},
             "profile_roughing_strategy": {"profiling_type": kind, "pass_type": pass_type}})
 

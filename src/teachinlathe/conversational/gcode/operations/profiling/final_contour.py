@@ -14,8 +14,9 @@ class FinalContour:
     def _contour_approach(self, chain) -> Pt:
         if not chain:
             return (self.z_start + self.retract, self.r_safe)
-        # in front at the start point's Z - the retract out, with none given
-        approach = (max(self.start_point[0], self.z_start), chain[0][1])
+        # in front at P1's Z: the tool comes there at a rapid from the
+        # clearance point, and cuts from there
+        approach = (self.z_start, chain[0][1])
         if approach[0] < chain[0][0]:
             approach = (chain[0][0] + self.retract, chain[0][1])
         return approach

@@ -60,8 +60,11 @@ def _contour_gcode(passes, include_m1=True, kind="od_steps"):
         "initial_stock_to_leave": {"radial": STOCK[0], "axial": STOCK[1]},
         "passes_count": passes,
         "m1_parameters": {"include_m1": include_m1, "inspect_position": "g28"},
-        "profile_contour_strategy": {"profiling_type": profiling_type}})
-    return generate_profile_contour_gcode(cut), (x_start, z_start)
+        "profile_contour_strategy": {"profiling_type": profiling_type},
+        "tool_clearance": {"x": 0.5, "z": 1.0}})
+    # where it starts and goes back to: P1 with the tool clearance off it
+    clear_x = x_start - 1.0 if profiling_type == "id" else x_start + 1.0
+    return generate_profile_contour_gcode(cut), (clear_x, z_start + 1.0)
 
 
 @pytest.mark.parametrize("passes", [1, 2, 3, 5])
@@ -78,7 +81,7 @@ def test_each_pass_leaves_its_share_of_the_initial_stock(passes):
 
 
 @pytest.mark.parametrize("kind", ["od_steps", "id_steps"])
-def test_after_every_pass_it_goes_back_to_p1_along_z_then_x_and_stops_there_but_the_last(kind):
+def test_after_every_pass_it_goes_back_to_its_clearance_point_along_z_then_x_and_stops_there_but_the_last(kind):
     lines, (x_start, z_start) = _contour_gcode(3, kind=kind)
     motion_or_stop = [line.strip() for line in lines if line.strip().startswith(("G0", "G1", "G2", "G3", "M1"))]
     stops = [i for i, line in enumerate(motion_or_stop) if line.startswith("M1")]

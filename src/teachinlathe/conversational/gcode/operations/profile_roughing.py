@@ -145,8 +145,6 @@ def plan_profile_roughing(cut: ProfileCut):
         geometry, cutting = cut.op.geometryParameters, cut.op.cuttingParameters
         if cutting.ap <= 0:
             return RoughingPlan(error="Ap must be greater than zero")
-        if cutting.toolClearance < 0:
-            return RoughingPlan(error="Tool clearance cannot be negative")
         if geometry.xStart <= geometry.xEnd or geometry.xEnd <= 0:
             return RoughingPlan(error="P1 X must be greater than P2 X for OD turning")
         if geometry.zStart <= geometry.zEnd:

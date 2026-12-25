@@ -1,10 +1,15 @@
 o<m1_remap> sub
-(Remap of M1: [RS274NGC] REMAP = M1 modalgroup=4 argspec=p ngc=m1_remap)
+(Remap of M1: [RS274NGC] REMAP = M1 modalgroup=4 argspec=pqrl ngc=m1_remap)
 (Pause to Inspect, while Optional Stop is on - motion.digital-in-00 - and the program)
 (reaches an M1. P is where the tool waits: P0, or no P, where it is; P1 at G28; P2 at G30.)
 (The spindle is stopped, the program stops at the built-in M1; after cycle start the)
 (spindle starts again as it was, the tool goes back where it was and the program stops)
 (once more, M0, so the operator sees it there before going on.)
+(Out of the work first: with P1 / P2, Q and R are the operation's clearance point - Q its X,)
+(a diameter, R its Z, work coordinates - and L the way out to it: L0, or no L, along X first,)
+(then Z; L1 along Z first, then X. Only when it stops, the tool goes out that way, then to)
+(G28 / G30; back from there straight to the clearance point, then in the same way reversed.)
+(Without Q and R it goes to G28 / G30, and back, straight from where it is.)
 (Tool correction: while the program waits at the M1, TeachInLathe may arm a correction of the)
 (current loaded tool - motion.digital-in-02 on, motion.analog-in-00 the X correction as a)
 (diameter, motion.analog-in-01 the Z correction, mm. Both are ADDED to the tool's offsets with)
@@ -18,6 +23,14 @@ o<m1_remap> sub
     o<p> if [EXISTS[#<p>]]
         #<where> = #<p>
     o<p> endif
+    #<out> = 0
+    o<out> if [[#<where> NE 0] AND EXISTS[#<q>] AND EXISTS[#<r>]]
+        #<out> = 1
+    o<out> endif
+    #<x_first> = 1
+    o<l> if [EXISTS[#<l>]]
+        #<x_first> = [#<l> EQ 0]
+    o<l> endif
     o<valid> if [[#<where> NE 0] AND [#<where> NE 1] AND [#<where> NE 2]]
         (abort, M1: P not allowed. Allowed: P0 or no P - the tool waits where it is, P1 - it waits at G28, P2 - it waits at G30)
     o<valid> endif
@@ -37,6 +50,17 @@ o<m1_remap> sub
     M65 P2 (motion.digital-out-02 off: no correction applied at this stop yet)
     M65 P3 (motion.digital-out-03 off: left on by an abort at an earlier M1)
     M5 (stop the spindle)
+    o<goout> if [#<out>]
+        G8 (the clearance point's X is a radius here)
+        G90
+        o<xf> if [#<x_first>]
+            G0 X[#<q> / 2]
+            G0 Z#<r>
+        o<xf> else
+            G0 Z#<r>
+            G0 X[#<q> / 2]
+        o<xf> endif
+    o<goout> endif
     o<go> if [#<where> EQ 1]
         G28
     o<go> elseif [#<where> EQ 2]
@@ -77,7 +101,18 @@ o<m1_remap> sub
 
     G8 (the return point is a radius)
     G90 (and absolute, in G91 too)
-    G0 X#<x_return> Z#<z_return>
+    o<goback> if [#<out>]
+        G0 X[#<q> / 2] Z#<r> (to the clearance point, then in the way it came out)
+        o<xb> if [#<x_first>]
+            G0 Z#<z_return>
+            G0 X#<x_return>
+        o<xb> else
+            G0 X#<x_return>
+            G0 Z#<z_return>
+        o<xb> endif
+    o<goback> else
+        G0 X#<x_return> Z#<z_return>
+    o<goback> endif
     o<mode> if [#<was_diameter>]
         G7
     o<mode> endif

@@ -141,7 +141,7 @@ class ProgramsViewModel(QObject):
         self._actions.abortTriggered.connect(self._on_abort_triggered)
         self._actions.cycleStartObserved.connect(self._on_cycle_start_observed)
         self._actions.cycleStartLedChanged.connect(self.cycleStartLitChanged)
-        # The code views grey out the M1 stops while Break on M1 is off, and
+        # The code views grey out the M1 stops while Optional Stop is off, and
         # the "/" blocks while Skip "/" Blocks is on.
         self._actions.optionalStopAction.checkedChanged.connect(self._bridge.setOptionalStop)
         self._bridge.setOptionalStop(self._actions.optionalStopAction.checked)
@@ -749,7 +749,7 @@ class ProgramsViewModel(QObject):
             if json_path:
                 self.editConversationalProgramRequested.emit(json_path)
         elif action_id == "toggle_optional_stop":
-            self._actions.setOptionalStopEnabled(not self._actions.optionalStopAction.checked)
+            self._actions.tapOptionalStop()
         elif action_id == "toggle_block_delete":
             self._actions.setBlockDeleteEnabled(not self._actions.blockDeleteAction.checked)
 
@@ -783,7 +783,7 @@ class ProgramsViewModel(QObject):
         if not path:
             return
         self._simulate.open(path, self._file_system.selectedGeneratedJsonPathForEdit(),
-                           bool(self._actions.optionalStopAction.checked),
+                           self._actions.optional_stop,
                            bool(self._actions.blockDeleteAction.checked))
         self._pending_simulation_start = True
         self._set_screen_index(Screen.SimulateRunning)

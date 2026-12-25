@@ -1,5 +1,7 @@
 from teachinlathe.conversational.model.data_types import InspectPosition, M1Parameters
 
+from ..config import fmt
+
 
 def _inspect_position(m1_params: M1Parameters) -> InspectPosition:
     raw = m1_params.inspect_position
@@ -24,11 +26,20 @@ _M1_COMMENTS = {
 }
 
 
-def m1_gcode(prefix: str, m1_params: M1Parameters) -> str:
+def m1_gcode(prefix: str, m1_params: M1Parameters, clearance=None, x_first: bool = True) -> str:
     """M1 P<where the tool waits>, and what it does as a comment, at a point
     the operator may Pause to Inspect. M1 is remapped (subroutines/m1_remap.ngc):
     with Optional Stop on, it always stops the spindle and waits there; after
     cycle start it starts the spindle again as it was, goes back to where the tool
-    was and stops once more (M0), so the operator sees it there before going on."""
+    was and stops once more (M0), so the operator sees it there before going on.
+
+    ``clearance``, (x - a diameter -, z), with the tool waiting at G28 / G30:
+    the operation's clearance point, which the remap takes the tool out to
+    first - along X first, then Z, ``x_first``, else the other way - and in
+    from again the same way, only when it stops: Q and R, and L."""
     p = inspect_position_int(m1_params)
-    return f"{prefix}M1 P{p} ({_M1_COMMENTS[p]})"
+    if clearance is None or p == 0:
+        return f"{prefix}M1 P{p} ({_M1_COMMENTS[p]})"
+    x, z = clearance
+    return (f"{prefix}M1 P{p} Q{fmt(x)} R{fmt(z)} L{0 if x_first else 1} "
+            f"({_M1_COMMENTS[p]}, out by the clearance point)")

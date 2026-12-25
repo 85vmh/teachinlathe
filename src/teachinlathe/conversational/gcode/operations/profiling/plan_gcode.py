@@ -80,7 +80,7 @@ def emit_moves(path: GcodeEmitter, moves, stock, m1_params=None):
             path.rapid(2 * move.r1, move.z1)
         if move.pass_end:
             if include_m1:
-                path.inspect_stop(m1_params)
+                path.inspect_stop_out(m1_params, move.exit_route)
             path.blank()
     flush_contour()
     path.blank()

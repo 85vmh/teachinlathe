@@ -154,7 +154,23 @@ class PlannerBase:
 
     def _end_pass(self):
         if self.moves:
-            self.moves[-1].pass_end = True
+            move = self.moves[-1]
+            move.pass_end = True
+            # inside a bore, the way out before G28 / G30; outside, it goes
+            # there straight from where it is, as it always did
+            move.exit_route = self._exit_route((move.z1, self.sign * move.r1)) if self.is_id else ()
+
+    def _exit_route(self, p: Pt):
+        """The way out from ``p`` to the start point - the clearance point -
+        as the material is now: along X first, then Z; failing that, along Z
+        first, then X. (x, z) points, X a diameter, the start point last; None
+        when neither is clear."""
+        start = self.start_point
+        for route in (self._x_then_z(p, start), self._x_then_z(start, p)[::-1]):
+            legs = [(a, b) for a, b in zip(route, route[1:]) if math.hypot(b[0] - a[0], b[1] - a[1]) >= ROUNDING]
+            if all(self._rapid_clear(a, b) for a, b in legs):
+                return tuple((2 * self.sign * b[1], b[0]) for _a, b in legs)
+        return None
 
     def _add(self, a: Pt, b: Pt, feed: bool, **kind):
         if math.hypot(b[0] - a[0], b[1] - a[1]) < ROUNDING:

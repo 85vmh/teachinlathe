@@ -11,19 +11,17 @@ GrooveDetailsView {
 
     // what an operation saved without a value has: a new one's, as
     // conversational/model/factories.py makes it
-    readonly property var defaults: ({ profileId: 1, retract: 1.0, doc: 1.0, dwellTime: 0.0 })
+    readonly property var defaults: ({ profileId: 1, doc: 1.0, dwellTime: 0.0 })
 
     // the values the boxes on the canvas show and edit
     readonly property var _cp: op.cutting_parameters || ({})
     profileId: profileIdIn(op.grooving_parameters, defaults.profileId)
 
     // what the boxes on the canvas show
-    readonly property real retract: numberIn(_cp, "retract", defaults.retract)
     readonly property real doc: numberIn(_cp, "doc", defaults.doc)
     readonly property real dwellTime: numberIn(_cp, "dwell_time", defaults.dwellTime)
 
     canvas.startPosition: groovePreview && groovePreview.start ? groovePreview.start : null
-    canvas.clearance: retract
     canvas.boxWidth: Math.max(stockBox.implicitWidth, clearanceBox.implicitWidth, docBox.implicitWidth)
 
     // top to bottom: stock to leave, clearance, Depth of Cut - the first at
@@ -44,16 +42,17 @@ GrooveDetailsView {
     }
 
     // how far out from the start diameter the tool starts and backs off to:
-    // the cutting_parameters' retract
-    DimensionBox {
+    // the cutting_parameters' tool clearance X; Z: in front of the part,
+    // where an ID blade comes out of the bore to pause
+    ToolClearanceBox {
         id: clearanceBox
         x: root.canvas.width - width - root.canvas.boxGap
         y: stockBox.y + stockBox.height + root.boxSpacing
-        label: "Clearance"
-        dimensionColor: root.canvas.clearanceColor
-        settingName: "groove_bidirectional.clearance"
-        value: root.retract
-        onValueEdited: function(value) { root.editCutting({ retract: Math.abs(value) }) }
+        clearanceColor: root.canvas.clearanceColor
+        settingPrefix: "groove_bidirectional"
+        xValue: root.clearanceX
+        zValue: root.clearanceZ
+        onClearanceEdited: function(patch) { root.editCutting({ tool_clearance: patch }) }
         onOpenNumPadRequested: function(field) { root.openNumPadRequested(field) }
     }
 

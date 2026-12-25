@@ -44,7 +44,9 @@ Item {
     readonly property real stockRadial: Number(_st.radial || 0)
     readonly property real stockAxial: Number(_st.axial || 0)
     readonly property real doc: Number(_cp.doc || 0)
-    readonly property real retract: Number(_cp.retract || 0)
+    readonly property var _clearance: _cp.tool_clearance || ({})
+    readonly property real clearanceX: Number(_clearance.x || 0)
+    readonly property real clearanceZ: Number(_clearance.z || 0)
     // where the tool stands before and after: P1 plus the tool clearance
     readonly property var _toolStart: editor.toolStart
     readonly property real toolX: Number(_toolStart.x)
@@ -254,15 +256,15 @@ Item {
                             onPassTypeEdited: function(value) { root.editor.edit({ profile_roughing_strategy: { profiling_type: root.profileType, pass_type: value } }) }
                             onDiagonalAngleEdited: function(value) { root.editor.edit({ profile_roughing_strategy: { diagonal_angle: value } }) }
                         }
-                        DimensionBox {
+                        ToolClearanceBox {
                             id: clearanceBox
                             visible: root.primitives.length > 0
                             Layout.alignment: Qt.AlignRight
-                            label: "Tool Clearance"
-                            dimensionColor: profileCanvas.rapidColor
-                            settingName: "profile_roughing.tool_clearance"
-                            value: root.retract
-                            onValueEdited: function(value) { root.editCutting({ retract: value }) }
+                            clearanceColor: profileCanvas.rapidColor
+                            settingPrefix: "profile_roughing"
+                            xValue: root.clearanceX
+                            zValue: root.clearanceZ
+                            onClearanceEdited: function(patch) { root.editCutting({ tool_clearance: patch }) }
                             onOpenNumPadRequested: function(field) { root.openNumPadRequested(field) }
                         }
                         TurningPointBox {

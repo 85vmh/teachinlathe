@@ -22,7 +22,7 @@ import json
 from types import SimpleNamespace
 
 from teachinlathe.conversational.logic.conversational_use_case import ConversationalUseCase
-from teachinlathe.conversational.model.data_types import PassType, ProfilingType
+from teachinlathe.conversational.model.data_types import PassType, ProfilingType, ToolClearance
 from teachinlathe.conversational.model.factories import make_default_operation, make_new_program
 from teachinlathe.conversational.model.operation_defaults import (
     REMEMBERED, defaults_key, remembered_values,
@@ -63,7 +63,7 @@ def test_a_new_operation_starts_with_the_last_edited_ones_settings(tmp_path):
     index, _ = _add(use_case, program, "facing")
     use_case.edit_operation(program, "facing", index, {"speeds_and_feeds": {"mode": "css", "css_value": 180,
                                                                             "css_max_speed": 2500}})
-    use_case.edit_operation(program, "facing", index, {"cutting_parameters": {"doc": 1.2, "retract": 2.0},
+    use_case.edit_operation(program, "facing", index, {"cutting_parameters": {"doc": 1.2, "tool_clearance": {"x": 2.0, "z": 3.0}},
                                                        "m1_parameters": {"include_m1": True,
                                                                          "inspect_position": "G30"}})
 
@@ -71,7 +71,7 @@ def test_a_new_operation_starts_with_the_last_edited_ones_settings(tmp_path):
 
     assert new.speedsAndFeeds.mode.value == "css"
     assert new.speedsAndFeeds.css_value == 180 and new.speedsAndFeeds.css_max_speed == 2500
-    assert new.cuttingParameters.doc == 1.2 and new.cuttingParameters.retract == 2.0
+    assert new.cuttingParameters.doc == 1.2 and new.cuttingParameters.toolClearance == ToolClearance(x=2.0, z=3.0)
     assert new.m1Parameters.include_m1 is True and new.m1Parameters.inspect_position.value == "G30"
 
 

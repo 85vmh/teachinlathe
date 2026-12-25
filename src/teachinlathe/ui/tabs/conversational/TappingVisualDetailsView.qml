@@ -238,7 +238,7 @@ Item {
                     id: clearanceBox
                     x: profileCanvas.width - width - profileCanvas.boxGap
                     y: peckBox.y - height - profileCanvas.boxGap
-                    label: "Clearance"
+                    label: "Tool Clearance"
                     dimensionColor: root.clearanceColor
                     settingName: "tapping.tool_clearance"
                     value: root.toolClearance

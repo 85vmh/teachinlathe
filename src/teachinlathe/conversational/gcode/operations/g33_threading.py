@@ -6,10 +6,22 @@ from ..toolpath import GcodeEmitter
 
 
 def _safe_x(op: G33Threading, x_reference: float) -> float:
-    retract = abs(float(op.retract))
+    """Where each pass starts and comes out to: the tool clearance - a
+    radius - off the thread's diameter, toward the axis for ID."""
+    clearance = 2 * float(op.tool_clearance)
     if op.location == ThreadLocation.ID:
-        return x_reference - retract
-    return x_reference + retract
+        return x_reference - clearance
+    return x_reference + clearance
+
+
+def _front_z(op: G33Threading, path: GcodeEmitter) -> float:
+    """Where an internal thread's tool comes out of the bore to before it
+    goes to G28 / G30: the tool clearance in front of the part - of Z0 when
+    the stock is not known - and never behind where the passes start."""
+    stock = path.stock.before(path.z_origin) if path.stock is not None else None
+    material = getattr(stock, "material", None)
+    face = material.bounds[2] if material is not None and not material.is_empty else 0.0
+    return max(float(op.z_start), float(op.z_end), face + float(op.tool_clearance))
 
 
 def _x_reference(op: G33Threading) -> float:
@@ -72,7 +84,9 @@ def g33_threading_toolpath(op: G33Threading, path: GcodeEmitter, program=None):
             else:
                 path.rapid(z=thread_pass.zStart)
             if op.m1Parameters.include_m1:
-                path.inspect_stop(op.m1Parameters)
+                # an internal thread's tool out of the bore first
+                out = [(safe_x, _front_z(op, path))] if op.location == ThreadLocation.ID else []
+                path.inspect_stop_out(op.m1Parameters, out)
                 path.blank()
 
 

@@ -46,7 +46,7 @@ Item {
     readonly property real   minorDiameter: Number(op.minor_diameter || 0)
     readonly property real   zStart: Number(op.z_start || 0)
     readonly property real   zEnd: Number(op.z_end || 0)
-    readonly property real   retract: Number(op.retract || 0)
+    readonly property real   toolClearance: Number(op.tool_clearance || 0)
     readonly property real   initialDoc: Number(op.initial_doc || 0)
     readonly property real   compoundAngle: Number(op.compound_angle || 0)
     readonly property int    springPasses: Math.round(Number(op.spring_passes || 0))
@@ -100,9 +100,9 @@ Item {
         zStart: zStart, zEnd: zEnd, pitch: pitch, starts: starts,
         major: majorDiameter, minor: minorDiameter, angle: threadAngle, brk: middleBreak })
 
-    // where the insert starts each pass, as the G-code has it: Clearance out
-    // from Major Ø, for an ID thread in from Minor Ø
-    readonly property real startX: internal ? minorDiameter - retract : majorDiameter + retract
+    // where the insert starts each pass, as the G-code has it: the tool
+    // clearance - a radius - out from Major Ø, for an ID thread in from Minor Ø
+    readonly property real startX: internal ? minorDiameter - 2 * toolClearance : majorDiameter + 2 * toolClearance
     signal openNumPadRequested(var field)
 
     // another operation: the drawing fitted to it
@@ -266,11 +266,11 @@ Item {
                         DimensionBox {
                             id: clearanceBox
                             Layout.alignment: Qt.AlignRight
-                            label: "Clearance"
+                            label: "Tool Clearance"
                             dimensionColor: profileCanvas.rapidColor
-                            settingName: "threading.retract"
-                            value: root.retract
-                            onValueEdited: function(value) { root.editor.edit({ retract: Math.abs(value) }) }
+                            settingName: "threading.tool_clearance"
+                            value: root.toolClearance
+                            onValueEdited: function(value) { root.editor.edit({ tool_clearance: Math.abs(value) }) }
                             onOpenNumPadRequested: function(field) { root.openNumPadRequested(field) }
                         }
 

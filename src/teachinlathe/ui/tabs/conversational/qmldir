@@ -67,6 +67,7 @@ ThreadLocationBox 1.0 ThreadLocationBox.qml
 ThreadPassesBox 1.0 ThreadPassesBox.qml
 ThreadingDetailsView 1.0 ThreadingDetailsView.qml
 ToolBox 1.0 ToolBox.qml
+ToolClearanceBox 1.0 ToolClearanceBox.qml
 ToolPickerPopup 1.0 ToolPickerPopup.qml
 TurningFinishDirectionBox 1.0 TurningFinishDirectionBox.qml
 TurningFinishVisualDetailsView 1.0 TurningFinishVisualDetailsView.qml

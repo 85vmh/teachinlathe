@@ -29,7 +29,7 @@ if not RS274.exists():
 from teachinlathe.conversational.gcode import gcode_builder  # noqa: E402
 from teachinlathe.conversational.logic.conversational_use_case import ConversationalUseCase  # noqa: E402
 from teachinlathe.conversational.model.data_types import (  # noqa: E402
-    InspectPosition, Operation, PassType, PredefinedPosition,
+    InspectPosition, Operation, PassType, PredefinedPosition, ToolClearance,
 )
 from teachinlathe.conversational.model.factories import make_default_operation, make_new_program  # noqa: E402
 from teachinlathe.tooling.model.data_types import (  # noqa: E402
@@ -75,7 +75,8 @@ def _profile_ops(rnd, scale):
     rough = make_default_operation("profileRoughing")
     rough.profilingParameters.profile_id = 1
     rough.profilingParameters.xStart, rough.profilingParameters.zStart = 74 * scale, 1.0
-    rough.cuttingParameters.doc, rough.cuttingParameters.retract = rnd.choice([0.8, 1.5]), 0.5
+    rough.cuttingParameters.doc = rnd.choice([0.8, 1.5])
+    rough.cuttingParameters.toolClearance = ToolClearance(x=0.5, z=0.5)
     rough.profileRoughingStrategy.pass_type = rnd.choice([PassType.AXIAL, PassType.RADIAL])
     rough.stockToLeave.stockToLeaveX, rough.stockToLeave.stockToLeaveZ = 0.1, 0.05
     ops = [profile, rough]
@@ -111,7 +112,8 @@ def _program(rnd, folder):
             g.xStart, g.zStart, g.xEnd = u(20, 60), u(0, 2), u(-1, 5)
             g.zEnd = g.zStart - u(0, 3)
             op.cuttingParameters.doc = rnd.choice([0.3, 0.5, 1.0])
-            op.cuttingParameters.retract = rnd.choice([0.0, 1.0])
+            clearance = rnd.choice([0.0, 1.0])
+            op.cuttingParameters.toolClearance = ToolClearance(x=clearance, z=clearance)
             op.zEndBecomesNewZ0 = rnd.random() < 0.3
         elif op_type == "drilling":
             d = op.drillingParameters
@@ -172,7 +174,7 @@ def _interpreter_moves(ngc: str, folder: Path):
         "[RS274NGC]\n"
         f"SUBROUTINE_PATH = {ROOT / 'subroutines'}\n"
         "REMAP = M6 modalgroup=6 ngc=m6_remap\n"
-        "REMAP = M1 modalgroup=4 argspec=p ngc=m1_remap\n"
+        "REMAP = M1 modalgroup=4 argspec=pqrl ngc=m1_remap\n"
         "PARAMETER_FILE = rs.var\n"
         "[EMCIO]\nTOOL_TABLE = tool.tbl\n")
     (folder / "rs.var").write_text("")

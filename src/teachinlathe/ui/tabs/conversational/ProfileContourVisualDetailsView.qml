@@ -42,6 +42,13 @@ Item {
     // from the profile when it has none
     readonly property real xStart: Number(_pp.x_start || 0)
     readonly property real zStart: Number(_pp.z_start || 0)
+    readonly property var _clearance: op.tool_clearance || ({})
+    readonly property real clearanceX: Number(_clearance.x || 0)
+    readonly property real clearanceZ: Number(_clearance.z || 0)
+    // where the tool stands before and after each pass: P1 plus the tool clearance
+    readonly property var _toolStart: editor.toolStart
+    readonly property real toolX: Number(_toolStart.x)
+    readonly property real toolZ: Number(_toolStart.z)
     readonly property real stockRadial: Number(_st.radial || 0)
     readonly property real stockAxial: Number(_st.axial || 0)
     readonly property bool hasStock: stockRadial !== 0 || stockAxial !== 0
@@ -112,7 +119,7 @@ Item {
 
                 // The cards stack down the right edge, as on Profile Roughing.
                 readonly property real boxWidth: Math.max(stockBox.implicitWidth, passesBox.implicitWidth,
-                    finishDirectionBox.implicitWidth, p1Box.implicitWidth)
+                    finishDirectionBox.implicitWidth, clearanceBox.implicitWidth, p1Box.implicitWidth)
                 readonly property real boxGap: profileCanvas.tickBand
                 readonly property real firstBoxY: profileCanvas.tickBand
                 fitInsetRight: root.primitives.length > 0 ? boxWidth + profileCanvas.tickBand : 0
@@ -126,7 +133,7 @@ Item {
                     if (!canvasTool.drawn) return []
                     var pts = canvasTool.outlineFromTip, out = []
                     for (var i = 0; i < pts.length; i++)
-                        out.push({ x: root.xStart + 2 * pts[i].y, z: root.zStart + pts[i].x })
+                        out.push({ x: root.toolX + 2 * pts[i].y, z: root.toolZ + pts[i].x })
                     return out
                 }
                 onFitExtraPositionsChanged: if (!_manualView) _scheduleFit()
@@ -135,8 +142,8 @@ Item {
                     inset: profileCanvas.tickBand
                     view: root.toolCard && root.toolCard.view ? root.toolCard.view : null
                     pxPerMm: profileCanvas._scale
-                    tipX: profileCanvas._cx(root.zStart)
-                    tipY: profileCanvas._cy(root.xStart)
+                    tipX: profileCanvas._cx(root.toolZ)
+                    tipY: profileCanvas._cy(root.toolX)
                 }
 
                 // the stock on the part before the first pass: the Profile
@@ -178,11 +185,24 @@ Item {
                     }
                 }
 
+                ToolClearanceBox {
+                    id: clearanceBox
+                    visible: root.primitives.length > 0
+                    x: profileCanvas.width - width - profileCanvas.boxGap
+                    y: finishDirectionBox.y + finishDirectionBox.height + Theme.spacingSmall
+                    clearanceColor: profileCanvas.rapidColor
+                    settingPrefix: "profile_contour"
+                    xValue: root.clearanceX
+                    zValue: root.clearanceZ
+                    onClearanceEdited: function(patch) { root.editor.edit({ tool_clearance: patch }) }
+                    onOpenNumPadRequested: function(field) { root.openNumPadRequested(field) }
+                }
+
                 TurningPointBox {
                     id: p1Box
                     visible: root.primitives.length > 0
                     x: profileCanvas.width - width - profileCanvas.boxGap
-                    y: finishDirectionBox.y + finishDirectionBox.height + Theme.spacingSmall
+                    y: clearanceBox.y + clearanceBox.height + Theme.spacingSmall
                     point: 1
                     settingPrefix: "profile_contour"
                     xValue: root.xStart

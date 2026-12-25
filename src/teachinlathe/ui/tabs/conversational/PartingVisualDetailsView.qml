@@ -39,7 +39,7 @@ Item {
     readonly property real zPos: Number(_pp.z_pos || 0)
     // where the second feed rate takes over
     readonly property real xFz2: Number(_pp.second_feed_x_pos || 0)
-    readonly property real xClearance: _pp.x_clearance !== undefined ? Number(_pp.x_clearance) : 1
+    readonly property real xClearance: _pp.tool_clearance !== undefined ? Number(_pp.tool_clearance) : 1
     // none, a chamfer or a fillet on the part's edge, as the op keeps it
     readonly property var edgeBreak: {
         var eb = op.edge_break || {}
@@ -358,11 +358,11 @@ Item {
                     id: clearanceBox
                     x: profileCanvas.width - width - profileCanvas.boxGap
                     y: edgeBreakBox.y - height - profileCanvas.boxGap
-                    label: "Clearance"
+                    label: "Tool Clearance"
                     dimensionColor: root.clearanceColor
-                    settingName: "parting.x_clearance"
+                    settingName: "parting.tool_clearance"
                     value: root.xClearance
-                    onValueEdited: function(value) { root.editParting({ x_clearance: Math.abs(value) }) }
+                    onValueEdited: function(value) { root.editParting({ tool_clearance: Math.abs(value) }) }
                     onOpenNumPadRequested: function(field) { root.openNumPadRequested(field) }
                 }
 

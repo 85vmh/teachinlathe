@@ -14,11 +14,10 @@ from teachinlathe.conversational.gcode.operations.profile_roughing import plan_p
 from teachinlathe.conversational.gcode.operations.profiling.operation_input import (
     common_config,
     profile_cut,
-    roughing_start_point,
     turning_start_point,
 )
 from teachinlathe.conversational.logic.conversational_use_case import ConversationalUseCase
-from teachinlathe.conversational.model.data_types import Operation
+from teachinlathe.conversational.model.data_types import Operation, ToolClearance
 from teachinlathe.conversational.model.factories import make_default_operation, make_new_program
 from teachinlathe.tooling.model.data_types import InsertSpec, SpindleDirection, ToolHolder, TurningTool
 from teachinlathe.tooling.model.tool_snapshot import ToolSnapshot
@@ -47,14 +46,14 @@ STEP = [_point("startPoint", 20, 0), _point("lineTo", 20, -20), _point("lineTo",
 
 ROUGHING = {"type": "profileRoughing",
             "speeds_and_feeds": {"direction": "M3", "mode": "rpm", "rpm_value": 1000, "feed_rate": 0.2},
-            "cutting_parameters": {"doc": 1.5, "retract": 2.0},
+            "cutting_parameters": {"doc": 1.5, "tool_clearance": {"x": 2.0, "z": 2.0}},
             "profiling_parameters": {"profile_id": 1, "x_start": 44.0, "z_start": 1.0},
             "profile_roughing_strategy": {"profiling_type": "od", "pass_type": "axial"},
             "stock_to_leave": {"radial": 0.3, "axial": 0.1}}
 
 TURNING = {"type": "turning",
            "speeds_and_feeds": {"direction": "M3", "mode": "rpm", "rpm_value": 1000, "feed_rate": 0.2},
-           "cutting_parameters": {"ap": 1.5, "tool_clearance": 3.0},
+           "cutting_parameters": {"ap": 1.5, "tool_clearance": {"x": 3.0, "z": 3.0}},
            "geometry_parameters": {"x_start": 50.0, "z_start": 0.0, "x_end": 10.0, "z_end": -25.0,
                                    "start_blend": {"type": "none"}, "shoulder_blend": {"type": "none"}},
            "stock_to_leave": {"radial": 1.0, "axial": 0.5},
@@ -169,8 +168,9 @@ def test_profile_roughing_starts_at_p1_plus_the_tool_clearance_and_retracts_by_i
 
 
 def test_an_id_roughing_starts_the_clearance_toward_the_axis():
-    assert roughing_start_point(10.0, 2.0, 0.3, is_id=True) == (pytest.approx(9.4), pytest.approx(2.3))
-    assert roughing_start_point(10.0, 2.0, 0.3, is_id=False) == (pytest.approx(10.6), pytest.approx(2.3))
+    clearance = ToolClearance(x=0.3, z=0.5)
+    assert clearance.point_off(10.0, 2.0, is_id=True) == (pytest.approx(9.4), pytest.approx(2.5))
+    assert clearance.point_off(10.0, 2.0, is_id=False) == (pytest.approx(10.6), pytest.approx(2.5))
 
 
 # ── what is left ────────────────────────────────────────────────────────────
@@ -186,7 +186,7 @@ def test_a_chamfer_at_the_start_the_tool_fits_into_is_not_left():
             _point("lineTo", 30, -20)]},
         "_resolved_cutting_tool": VBMT_93,
         "profiling_parameters": {"x_start": 34.0, "z_start": 1.0},
-        "cutting_parameters": {"doc": 1.5, "retract": 0.5},
+        "cutting_parameters": {"doc": 1.5, "tool_clearance": {"x": 0.5, "z": 0.5}},
         "stock_to_leave": {"radial": 0.5, "axial": 0.2},
         "profile_roughing_strategy": {"profiling_type": "od", "pass_type": "axial"}})
     plan = plan_profile_roughing(cut)
@@ -205,7 +205,7 @@ def test_what_the_passes_leave_against_the_end_is_not_a_pocket():
             _point("lineTo", 20, -50)]},
         "_resolved_cutting_tool": DCMT_97,
         "profiling_parameters": {"x_start": 30.0, "z_start": 0.0},
-        "cutting_parameters": {"doc": 1.0, "retract": 2.0},
+        "cutting_parameters": {"doc": 1.0, "tool_clearance": {"x": 2.0, "z": 2.0}},
         "stock_to_leave": {"radial": 0.5, "axial": 0.2},
         "profile_roughing_strategy": {"profiling_type": "od", "pass_type": "axial"}})
     plan = plan_profile_roughing(cut)
@@ -221,7 +221,7 @@ def _thread(location, z_start, z_end):
     data.update({"location": location, "z_start": z_start, "z_end": z_end, "pitch": 1.5,
                  "major_diameter": 20.0 if location == "OD" else 22.0,
                  "minor_diameter": 18.2 if location == "OD" else 20.2,
-                 "initial_doc": 0.2, "retract": 1.0})
+                 "initial_doc": 0.2, "tool_clearance": 0.5})
     return Operation.from_dict(data)
 
 

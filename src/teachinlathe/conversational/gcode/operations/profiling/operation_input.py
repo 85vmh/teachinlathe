@@ -191,20 +191,10 @@ def profiling_type(cut: ProfileCut, strategy_type: ProfilingType) -> ProfilingTy
 
 
 def turning_start_point(op: Turning) -> Tuple[float, float]:
-    """Where a Turning places the tool before it starts and after it is done,
-    (X, a diameter, Z): P1 with the tool clearance out on both axes - on the
-    radius along X."""
+    """Where a Turning places the tool before it starts and after it is done:
+    its clearance point (ToolClearance.point_off)."""
     geometry = op.geometryParameters
-    return roughing_start_point(geometry.xStart, geometry.zStart, op.cuttingParameters.toolClearance, False)
-
-
-def roughing_start_point(x_start: float, z_start: float, clearance: float, is_id: bool) -> Tuple[float, float]:
-    """Where a Profile Roughing places the tool before it starts and after it
-    is done, (X, a diameter, Z): P1 - X Start, Z Start - with the tool
-    clearance out on both axes, on the radius along X: toward the axis for ID."""
-    clearance = abs(float(clearance))
-    x = float(x_start) - 2 * clearance if is_id else float(x_start) + 2 * clearance
-    return x, float(z_start) + clearance
+    return op.cuttingParameters.toolClearance.point_off(geometry.xStart, geometry.zStart)
 
 
 def common_config(cut: ProfileCut, strategy_type: ProfilingType) -> dict:
@@ -228,27 +218,24 @@ def common_config(cut: ProfileCut, strategy_type: ProfilingType) -> dict:
             profiling_type=ProfilingType.OD,
             optional_prefix="/" if op.is_optional_block else "",
         )
-    config = dict(
-        x_start=float(op.profilingParameters.xStart),
-        z_start=float(op.profilingParameters.zStart),
-        doc=float(op.cuttingParameters.doc),
-        retract=float(op.cuttingParameters.retract),
+    # a Profile Roughing: the material and the passes from P1; the tool placed
+    # - before and after - at its clearance point (ToolClearance.point_off); off each
+    # cut by its part of Ap (config.RETRACT_OF_AP). Not the passes from P1Z
+    # plus the clearance, as Turning's: the 45° passes are laid from P1, a
+    # sliver of a pass at the face otherwise
+    x_start, z_start = float(op.profilingParameters.xStart), float(op.profilingParameters.zStart)
+    kind = profiling_type(cut, strategy_type)
+    doc = float(op.cuttingParameters.doc)
+    return dict(
+        x_start=x_start,
+        z_start=z_start,
+        start_point=op.cuttingParameters.toolClearance.point_off(x_start, z_start, kind is ProfilingType.ID),
+        doc=doc,
+        retract=retract_of("profileRoughing", doc),
         feed_rate=op.speedsAndFeeds.feed,
-        profiling_type=profiling_type(cut, strategy_type),
+        profiling_type=kind,
         optional_prefix="/" if op.is_optional_block else "",
     )
-    if isinstance(op, ProfileRoughing):
-        # the material and the passes from P1; the tool placed - before and
-        # after - at P1 plus the tool clearance (the operation's ``retract``)
-        # on both axes; off each cut by its part of Ap (config.RETRACT_OF_AP).
-        # Not the passes from P1Z plus the clearance, as Turning's: the 45°
-        # passes are laid from P1, a sliver of a pass at the face otherwise
-        config.update(
-            start_point=roughing_start_point(config["x_start"], config["z_start"], config["retract"],
-                                             config["profiling_type"] == ProfilingType.ID),
-            retract=retract_of("profileRoughing", config["doc"]),
-        )
-    return config
 
 
 def profile_and_tool_key(cut: ProfileCut) -> dict:

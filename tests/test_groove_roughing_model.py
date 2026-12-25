@@ -27,7 +27,7 @@ def test_groove_roughing_default_roundtrip_and_json_shape():
     }
     assert data["cutting_parameters"] == {
         "peck_depth": 3.0,
-        "retract": 1.0,
+        "tool_clearance": {"x": 1.0, "z": 1.0},
         "dwell_time": 0.5,
     }
     assert data["roughing_parameters"] == {

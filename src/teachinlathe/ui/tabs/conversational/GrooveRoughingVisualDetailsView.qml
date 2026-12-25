@@ -13,7 +13,7 @@ GrooveDetailsView {
     // conversational/model/factories.py makes it
     readonly property var defaults: ({
         profileId: 1, strategy: "start_center", initialOffset: 1.5, afterwardsOffset: 1.0,
-        retract: 1.0, peckDepth: 3.0, dwellTime: 0.5
+        peckDepth: 3.0, dwellTime: 0.5
     })
 
     readonly property var _rp: op.roughing_parameters || ({})
@@ -24,7 +24,6 @@ GrooveDetailsView {
     readonly property string strategy: _rp.strategy !== undefined ? String(_rp.strategy) : defaults.strategy
     readonly property real initialOffset: numberIn(_rp, "initial_offset", defaults.initialOffset)
     readonly property real afterwardsOffset: numberIn(_rp, "afterwards_offset", defaults.afterwardsOffset)
-    readonly property real retract: numberIn(_cp, "retract", defaults.retract)
     readonly property real peckDepth: numberIn(_cp, "peck_depth", defaults.peckDepth)
     readonly property real dwellTime: numberIn(_cp, "dwell_time", defaults.dwellTime)
 
@@ -47,7 +46,6 @@ GrooveDetailsView {
     // on it - as the G-code goes there
     canvas.startPosition: plunges.length > 0 && groovePreview && groovePreview.bladeX != null
                           ? { z: plunges[0], x: groovePreview.bladeX } : null
-    canvas.clearance: retract
     canvas.boxWidth: Math.max(groovingBox.implicitWidth, stockBox.implicitWidth,
                               clearanceBox.implicitWidth, peckBox.implicitWidth)
 
@@ -111,16 +109,17 @@ GrooveDetailsView {
     }
 
     // how far out from the start diameter the blade starts and each peck
-    // backs off to: the cutting_parameters' retract
-    DimensionBox {
+    // backs off to: the cutting_parameters' tool clearance X; Z: in front of
+    // the part, where an ID blade comes out of the bore to pause
+    ToolClearanceBox {
         id: clearanceBox
         x: root.canvas.width - width - root.canvas.boxGap
         y: stockBox.y + stockBox.height + root.boxSpacing
-        label: "Clearance"
-        dimensionColor: root.canvas.clearanceColor
-        settingName: "groove_roughing.clearance"
-        value: root.retract
-        onValueEdited: function(value) { root.editCutting({ retract: Math.abs(value) }) }
+        clearanceColor: root.canvas.clearanceColor
+        settingPrefix: "groove_roughing"
+        xValue: root.clearanceX
+        zValue: root.clearanceZ
+        onClearanceEdited: function(patch) { root.editCutting({ tool_clearance: patch }) }
         onOpenNumPadRequested: function(field) { root.openNumPadRequested(field) }
     }
 

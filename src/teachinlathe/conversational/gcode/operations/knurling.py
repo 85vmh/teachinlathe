@@ -18,7 +18,8 @@ def generate_knurling_gcode(op: Knurling):
 
     grooves = max(1, int(abs(cutting.groovesCount)))
     x_drive = geometry.xStart - 2 * cutting.doc
-    x_clear = geometry.xStart + cutting.retract
+    # the clearance is a radius, X a diameter
+    x_clear = geometry.xStart + 2 * cutting.toolClearance
     # one turn of the part per circumference: the knurl rolls at 45 degrees
     lead = math.pi * geometry.xStart
     angle_step = 360.0 / grooves

@@ -1,4 +1,5 @@
 from teachinlathe.conversational.model.data_types import (
+    clearance_distance,
     BlendType,
     FinishingDirection,
     GrooveFinishingStrategy,
@@ -78,7 +79,27 @@ def apply_m1_update(m1, payload):
             pass
 
 
+def apply_tool_clearance_update(owner, payload, attr="toolClearance"):
+    """``payload``'s ``tool_clearance`` - {"x": .., "z": ..}, either or both -
+    onto ``owner``'s ToolClearance ``attr``."""
+    if owner is None or not isinstance(payload, dict):
+        return
+    patch = payload.get("tool_clearance")
+    clearance = getattr(owner, attr, None)
+    if clearance is None or not isinstance(patch, dict):
+        return
+    _set_attr_if_present(clearance, patch, "x", coerce=clearance_distance)
+    _set_attr_if_present(clearance, patch, "z", coerce=clearance_distance)
+
+
 def apply_cutting_update(cutting, payload):
+    if cutting is None or not isinstance(payload, dict):
+        return
+    apply_tool_clearance_update(cutting, payload)
+    _set_attr_if_present(cutting, payload, "doc", coerce=float)
+
+
+def apply_profiling_cutting_update(cutting, payload):
     if cutting is None or not isinstance(payload, dict):
         return
     _set_attr_if_present(cutting, payload, "retract", coerce=float)
@@ -89,7 +110,7 @@ def apply_knurling_cutting_update(cutting, payload):
     if cutting is None or not isinstance(payload, dict):
         return
     _set_attr_if_present(cutting, payload, "doc", coerce=float)
-    _set_attr_if_present(cutting, payload, "retract", coerce=float)
+    _set_attr_if_present(cutting, payload, "tool_clearance", attr="toolClearance", coerce=clearance_distance)
     _set_attr_if_present(cutting, payload, "grooves_count", attr="groovesCount", coerce=int)
 
 
@@ -97,7 +118,7 @@ def apply_groove_roughing_cutting_update(cutting, payload):
     if cutting is None or not isinstance(payload, dict):
         return
     _set_attr_if_present(cutting, payload, "peck_depth", attr="peckDepth", coerce=float)
-    _set_attr_if_present(cutting, payload, "retract", coerce=float)
+    apply_tool_clearance_update(cutting, payload)
     _set_attr_if_present(cutting, payload, "dwell_time", attr="dwellTime", coerce=float)
 
 
@@ -105,7 +126,7 @@ def apply_groove_bidirectional_cutting_update(cutting, payload):
     if cutting is None or not isinstance(payload, dict):
         return
     _set_attr_if_present(cutting, payload, "doc", coerce=float)
-    _set_attr_if_present(cutting, payload, "retract", coerce=float)
+    apply_tool_clearance_update(cutting, payload)
     _set_attr_if_present(cutting, payload, "dwell_time", attr="dwellTime", coerce=float)
 
 
@@ -118,7 +139,7 @@ def apply_groove_bidirectional_parameters_update(params, payload):
 def apply_groove_finishing_cutting_update(cutting, payload):
     if cutting is None or not isinstance(payload, dict):
         return
-    _set_attr_if_present(cutting, payload, "retract", coerce=float)
+    apply_tool_clearance_update(cutting, payload)
 
 
 def apply_geometry_update(geometry, payload):
@@ -144,8 +165,7 @@ def apply_turning_cutting_update(cutting, payload):
     if cutting is None or not isinstance(payload, dict):
         return
     _set_attr_if_present(cutting, payload, "ap", coerce=float)
-    _set_attr_if_present(cutting, payload, "tool_clearance", attr="toolClearance",
-                         coerce=lambda value: abs(float(value)))
+    apply_tool_clearance_update(cutting, payload)
 
 
 def apply_drilling_update(drilling, payload):
@@ -177,7 +197,7 @@ def apply_parting_update(parting, payload):
     _set_attr_if_present(parting, payload, "x_end", attr="xEnd", coerce=float)
     _set_attr_if_present(parting, payload, "z_pos", attr="zPos", coerce=float)
     _set_attr_if_present(parting, payload, "second_feed_x_pos", coerce=float)
-    _set_attr_if_present(parting, payload, "x_clearance", coerce=float)
+    _set_attr_if_present(parting, payload, "tool_clearance", attr="toolClearance", coerce=clearance_distance)
 
 
 def apply_profiling_parameters_update(profiling, payload):
@@ -296,7 +316,7 @@ def apply_threading_update(op, payload):
     _set_attr_if_present(op, payload, "z_start", coerce=float)
     _set_attr_if_present(op, payload, "z_end", coerce=float)
     _set_attr_if_present(op, payload, "initial_doc", coerce=float)
-    _set_attr_if_present(op, payload, "retract", coerce=float)
+    _set_attr_if_present(op, payload, "tool_clearance", coerce=clearance_distance)
     _set_attr_if_present(op, payload, "spring_passes", coerce=int)
     _set_attr_if_present(op, payload, "depth_degression", coerce=float)
     _set_attr_if_present(op, payload, "taper_type", coerce=int)
@@ -319,7 +339,7 @@ def apply_g33_threading_update(op, payload):
     _set_attr_if_present(op, payload, "z_start", coerce=float)
     _set_attr_if_present(op, payload, "z_end", coerce=float)
     _set_attr_if_present(op, payload, "initial_doc", coerce=float)
-    _set_attr_if_present(op, payload, "retract", coerce=float)
+    _set_attr_if_present(op, payload, "tool_clearance", coerce=clearance_distance)
     _set_attr_if_present(op, payload, "spring_passes", coerce=int)
     _set_attr_if_present(op, payload, "minimum_radial_increment", coerce=float)
     _set_attr_if_present(op, payload, "taper_type", coerce=int)

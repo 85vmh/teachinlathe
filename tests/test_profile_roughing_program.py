@@ -56,7 +56,7 @@ def program(tmp_path, use_case):
          "profile_primitives": NECK},
         {"type": "profileRoughing", "order": 2,
          "speeds_and_feeds": {"direction": "M4", "mode": "rpm", "rpm_value": 1000, "feed_rate": 0.1},
-         "cutting_parameters": {"doc": 1.0, "retract": 0.5},
+         "cutting_parameters": {"doc": 1.0, "tool_clearance": {"x": 0.5, "z": 0.5}},
          "profiling_parameters": {"profile_id": 1, "x_start": 74.0, "z_start": 1.0},
          "profile_roughing_strategy": {"profiling_type": "od", "pass_type": "axial"},
          "stock_to_leave": {"radial": 0.1, "axial": 0.05}},

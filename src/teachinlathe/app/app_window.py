@@ -186,6 +186,9 @@ class AppWindow(QObject):
         qmlRegisterUncreatableType(LimitKindType, QML_MODULE, 1, 0, "a limit is one", "LimitKind")
         qmlRegisterUncreatableType(PauseToInspect, QML_MODULE, 1, 0, "M1Parameters.qml uses its enum",
                                    "PauseToInspect")
+        from teachinlathe.ui.tabs.programs.optional_stop_type import OptionalStopType
+        qmlRegisterUncreatableType(OptionalStopType, QML_MODULE, 1, 0, "the Optional Stop button uses its enum",
+                                   "OptionalStop")
 
     def _loadScene(self):
         self.view.setSource(QUrl.fromLocalFile(os.path.join(QML_DIR, "AppRoot.qml")))

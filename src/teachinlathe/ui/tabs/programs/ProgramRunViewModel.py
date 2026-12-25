@@ -122,6 +122,12 @@ class ProgramRunViewModel(QObject):
     def movementOverridePercent(self):
         return int(round(self._source.moment.motion.feed_override * 100))
 
+    @pyqtProperty(bool, notify=changed)
+    def movementOverrideStopped(self):
+        """The feed (or rapid) override down to 0%, as shown: the axes do not
+        move - the box flashes red."""
+        return self.movementOverridePercent == 0
+
     # ── the spindle box ──────────────────────────────────────────────────
 
     @pyqtProperty(int, notify=changed)

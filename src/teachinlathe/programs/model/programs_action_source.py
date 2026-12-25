@@ -8,6 +8,7 @@ from teachinlathe.core.program_repository import program_repository
 from teachinlathe.core.status_repository import status_repository
 
 from teachinlathe.core.lathe_hal_component import TeachInLatheComponent
+from teachinlathe.programs.model.optional_stop import OptionalStop
 
 log = logging.getLogger(__name__)
 
@@ -99,7 +100,12 @@ class ProgramsActionSource(QObject):
         self._stop = ProgramButtonState('Stop Program', self)
         self._pause_resume = ProgramButtonState('Pause Program', self)
         self._cycle_start_combined = ProgramButtonState('Cycle\nStart', self)
-        self._optional_stop = ProgramButtonState('Break on M1', self)
+        self._optional_stop = ProgramButtonState('Optional Stop (M1)', self)
+        # ONCE rather than ON while LinuxCNC's Optional Stop is on: off again
+        # once the program has left an M1 (optionalStopMode)
+        self._optional_stop_once = False
+        # the program waiting at an M1: the remap's motion.digital-out-03
+        self._at_m1 = False
         self._block_delete = ProgramButtonState('Skip "/" Blocks', self)
         self._mdi = ProgramButtonState('Run MDI', self)
 
@@ -147,6 +153,19 @@ class ProgramsActionSource(QObject):
     def optionalStopAction(self):
         return self._optional_stop
 
+    @property
+    def optional_stop(self) -> OptionalStop:
+        """Optional Stop as the button shows it: LinuxCNC's on or off, and
+        whether on is for the next M1 only."""
+        if not self._optional_stop.checked:
+            return OptionalStop.OFF
+        return OptionalStop.ONCE if self._optional_stop_once else OptionalStop.ON
+
+    @pyqtProperty(int, notify=stateChanged)
+    def optionalStopMode(self):
+        """optional_stop, for QML: an OptionalStop value (OptionalStop.ONCE)."""
+        return self.optional_stop.value
+
     @pyqtProperty(QObject, constant=True)
     def blockDeleteAction(self):
         return self._block_delete
@@ -191,6 +210,7 @@ class ProgramsActionSource(QObject):
     def _bind_hal_updates(self):
         try:
             component = TeachInLatheComponent()
+            component.comp.addListener(TeachInLatheComponent.PinInspectAtStop, self._on_at_stop)
             pin = component.comp.getPin(TeachInLatheComponent.PinCycleStartLed)
             self._cycle_start_led_active = bool(pin.value)
         except Exception:
@@ -202,6 +222,17 @@ class ProgramsActionSource(QObject):
         self._led_timer.setInterval(CYCLE_START_LED_POLL_MS)
         self._led_timer.timeout.connect(lambda: self._on_cycle_start_led_changed(pin.value))
         self._led_timer.start()
+
+    def _on_at_stop(self, value):
+        """The program at an M1 (m1_remap.ngc), or gone on from it: ONCE is
+        spent then. An abort at the M1 leaves the pin on, and the next M1
+        turns it off first - after it has read Optional Stop, so it still
+        stops there once."""
+        at_m1 = bool(value)
+        left = self._at_m1 and not at_m1
+        self._at_m1 = at_m1
+        if left and self.optional_stop is OptionalStop.ONCE:
+            self._set_optional_stop(OptionalStop.OFF)
 
     def _on_cycle_start_led_changed(self, value):
         active = bool(value)
@@ -270,6 +301,10 @@ class ProgramsActionSource(QObject):
 
         optional_enabled, optional_tooltip = self._optional_stop_state(stat)
         optional_checked = bool(_channel_value('optional_stop', getattr(stat, 'optional_stop', False)))
+        if self._optional_stop.checked and not optional_checked:
+            # gone off, here or anywhere else: not ONCE when it is on again.
+            # Only the edge: just after a tap LinuxCNC may not have it on yet
+            self._optional_stop_once = False
         self._optional_stop.update(
             enabled=optional_enabled,
             active=optional_checked,
@@ -379,11 +414,25 @@ class ProgramsActionSource(QObject):
         elif self._pause_resume.enabled:
             self.triggerPauseResume()
 
-    @pyqtSlot(bool)
-    def setOptionalStopEnabled(self, enabled):
-        if not self._optional_stop.enabled:
-            return
-        program_repository().set_optional_stop(enabled)
+    @pyqtSlot()
+    def tapOptionalStop(self):
+        """The button tapped: OFF goes ONCE, ONCE and ON go OFF."""
+        if self._optional_stop.enabled:
+            self._set_optional_stop(self.optional_stop.tapped())
+
+    @pyqtSlot()
+    def holdOptionalStop(self):
+        """The button held: ON, for every M1."""
+        if self._optional_stop.enabled:
+            self._set_optional_stop(OptionalStop.ON)
+
+    def _set_optional_stop(self, mode: OptionalStop):
+        if mode is not OptionalStop.OFF:
+            self._optional_stop_once = mode is OptionalStop.ONCE
+        # OFF leaves ONCE as it is: refresh drops it once LinuxCNC has optional
+        # stop off. Dropped here, the button would show ON (still on in
+        # LinuxCNC's status, not ONCE) until then
+        program_repository().set_optional_stop(mode.stops)
         self._runtime_store.poll()
         self.refresh()
 

@@ -19,6 +19,13 @@ Item {
     readonly property var toolCard: editor.toolCard
     readonly property real p1X: Number(op.p1_x || 0)
     readonly property real p1Z: Number(op.p1_z || 0)
+    readonly property var _clearance: op.tool_clearance || ({})
+    readonly property real clearanceX: Number(_clearance.x || 0)
+    readonly property real clearanceZ: Number(_clearance.z || 0)
+    // where the tool stands before and after each pass: P1 plus the tool clearance
+    readonly property var _toolStart: editor.toolStart
+    readonly property real toolX: Number(_toolStart.x)
+    readonly property real toolZ: Number(_toolStart.z)
     readonly property var _st: op.initial_stock_to_leave || ({})
     readonly property real stockRadial: Number(_st.radial || 0)
     readonly property real stockAxial: Number(_st.axial || 0)
@@ -117,14 +124,14 @@ Item {
                     inset: profileCanvas.tickBand
                     view: root.toolCard && root.toolCard.view ? root.toolCard.view : null
                     pxPerMm: profileCanvas._scale
-                    tipX: profileCanvas._cx(root.p1Z)
-                    tipY: profileCanvas._cy(root.p1X)
+                    tipX: profileCanvas._cx(root.toolZ)
+                    tipY: profileCanvas._cy(root.toolX)
                 }
                 fitExtraPositions: {
                     if (!canvasTool.drawn) return []
                     var points = canvasTool.outlineFromTip, result = []
                     for (var i = 0; i < points.length; i++)
-                        result.push({ x: root.p1X + 2 * points[i].y, z: root.p1Z + points[i].x })
+                        result.push({ x: root.toolX + 2 * points[i].y, z: root.toolZ + points[i].x })
                     return result
                 }
                 onFitExtraPositionsChanged: if (!_manualView) _scheduleFit()
@@ -148,7 +155,7 @@ Item {
                     clip: true
                     boundsBehavior: Flickable.StopAtBounds
                     ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
-                    readonly property var cards: [stockBox, passesBox, directionBox, p1Box, undercutCheck, undercutBox]
+                    readonly property var cards: [stockBox, passesBox, directionBox, clearanceBox, p1Box, undercutCheck, undercutBox]
                     function cardAtContentY(position) {
                         for (var i = 0; i < cards.length; i++) {
                             var card = cards[i]
@@ -191,6 +198,16 @@ Item {
                             Layout.alignment: Qt.AlignRight
                             direction: root.direction
                             onDirectionEdited: function(value) { root.editor.edit({ finishing_direction: value }) }
+                        }
+                        ToolClearanceBox {
+                            id: clearanceBox
+                            Layout.alignment: Qt.AlignRight
+                            clearanceColor: profileCanvas.rapidColor
+                            settingPrefix: "turning_finish"
+                            xValue: root.clearanceX
+                            zValue: root.clearanceZ
+                            onClearanceEdited: function(patch) { root.editor.edit({ tool_clearance: patch }) }
+                            onOpenNumPadRequested: function(field) { root.openNumPadRequested(field) }
                         }
                         TurningPointBox {
                             id: p1Box

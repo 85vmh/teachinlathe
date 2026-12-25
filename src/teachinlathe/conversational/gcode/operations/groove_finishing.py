@@ -140,7 +140,7 @@ def groove_finishing_toolpath(cut: GrooveCut, gcode: GcodeEmitter):
     op = cut.op
     finishing = op.finishingParameters
     tool = cut.tool
-    clearance = abs(op.cuttingParameters.retract)
+    clearance = op.cuttingParameters.toolClearance.x
     strategy = finishing.strategy
 
     begin_gcode(gcode, op)
@@ -230,7 +230,7 @@ def groove_finishing_preview(cut: GrooveCut) -> GrooveFinishingPreview:
 
     _x_min, _x_max, z_min, z_max = path_bounds(path)
     center_z = (z_min + z_max) / 2.0
-    clearance = abs(op.cuttingParameters.retract)
+    clearance = op.cuttingParameters.toolClearance.x
     start_x = finishing_start_x(cut, path, profile_type, radial)
     blade_x = blade_start_x(start_x, profile_type, clearance)
     drawn = dict(drawn_groove(path, profile_type, radial, axial), start=Point(blade_x, center_z),

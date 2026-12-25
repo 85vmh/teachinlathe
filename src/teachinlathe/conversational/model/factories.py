@@ -42,6 +42,7 @@ from teachinlathe.conversational.model.data_types import (
     ProfileRoughing,
     ProfileRoughingStrategy,
     Profiling,
+    ProfilingCuttingParameters,
     ProfilingOptions,
     ProfilingParameters,
     ProfilingType,
@@ -55,6 +56,7 @@ from teachinlathe.conversational.model.data_types import (
     TappingParameters,
     ThreadLocation,
     Threading,
+    ToolClearance,
     Turning,
     TurningBlend,
     TurningCuttingParameters,
@@ -116,7 +118,7 @@ def make_default_operation(op_type: str, order: int = 1, profiling_type=None):
         return Facing(
             order=order, type=op_type, generate_gcode=True, is_optional_block=False,
             speedsAndFeeds=_speeds(feed_rate=0.1),
-            cuttingParameters=CuttingParameters(doc=0.5, retract=1.0),
+            cuttingParameters=CuttingParameters(doc=0.5, toolClearance=ToolClearance(x=1.0, z=1.0)),
             geometryParameters=GeometryParameters(xStart=0.0, zStart=0.0, xEnd=0.0, zEnd=0.0),
             m1Parameters=m1_default,
             zEndBecomesNewZ0=False,
@@ -125,7 +127,7 @@ def make_default_operation(op_type: str, order: int = 1, profiling_type=None):
         return Turning(
             order=order, type=op_type, generate_gcode=True, is_optional_block=False,
             speedsAndFeeds=_speeds(feed_rate=0.1),
-            cuttingParameters=TurningCuttingParameters(ap=0.5, toolClearance=1.0),
+            cuttingParameters=TurningCuttingParameters(ap=0.5, toolClearance=ToolClearance(x=1.0, z=1.0)),
             geometryParameters=TurningGeometryParameters(
                 xStart=0.0, zStart=0.0, xEnd=0.0, zEnd=0.0,
                 startBlend=TurningBlend(), shoulderBlend=TurningBlend(),
@@ -142,12 +144,13 @@ def make_default_operation(op_type: str, order: int = 1, profiling_type=None):
             finishingDirection=FinishingDirection.TOWARDS_Z_MINUS,
             addUndercut=False, undercutParameters=TurningUndercutParameters(),
             m1Parameters=m1_default,
+            toolClearance=ToolClearance(x=0.5, z=0.5),
         )
     if op_type == "knurling":
         return Knurling(
             order=order, type=op_type, generate_gcode=True, is_optional_block=False,
             speedsAndFeeds=_speeds(),
-            cuttingParameters=KnurlingCuttingParameters(doc=0.5, retract=1.0, groovesCount=1),
+            cuttingParameters=KnurlingCuttingParameters(doc=0.5, toolClearance=1.0, groovesCount=1),
             geometryParameters=KnurlingGeometryParameters(zStart=0.0, zEnd=0.0, xStart=0.0),
             m1Parameters=M1Parameters(include_m1=True, inspect_position=InspectPosition.G28),
         )
@@ -155,7 +158,7 @@ def make_default_operation(op_type: str, order: int = 1, profiling_type=None):
         return Profiling(
             order=order, type=op_type, generate_gcode=True, is_optional_block=False,
             speedsAndFeeds=_speeds(feed_rate=0.1),
-            cuttingParameters=CuttingParameters(doc=0.5, retract=1.0),
+            cuttingParameters=ProfilingCuttingParameters(doc=0.5, retract=1.0),
             profilingParameters=ProfilingParameters(profile_id=1, xStart=0.0, zStart=0.0),
             profilingOptions=ProfilingOptions(
                 strategy=Strategy.ROUGH, stockToLeaveX=0.0, stockToLeaveZ=0.0, finishPasses=1, finishSpringPasses=0
@@ -165,7 +168,7 @@ def make_default_operation(op_type: str, order: int = 1, profiling_type=None):
         return ProfileRoughing(
             order=order, type=op_type, generate_gcode=True, is_optional_block=False,
             speedsAndFeeds=_speeds(feed_rate=0.1),
-            cuttingParameters=CuttingParameters(doc=0.5, retract=1.0),
+            cuttingParameters=CuttingParameters(doc=0.5, toolClearance=ToolClearance(x=1.0, z=1.0)),
             profilingParameters=ProfilingParameters(profile_id=1, xStart=0.0, zStart=2.0),
             profileRoughingStrategy=ProfileRoughingStrategy(
                 profiling_type=profiling_type,
@@ -184,13 +187,14 @@ def make_default_operation(op_type: str, order: int = 1, profiling_type=None):
             passesCount=2,
             m1Parameters=M1Parameters(include_m1=False, inspect_position=InspectPosition.G28),
             stockInherited=True,
+            toolClearance=ToolClearance(x=1.0, z=1.0),
         )
     if op_type == "grooveRoughing":
         return GrooveRoughing(
             order=order, type=op_type, generate_gcode=True, is_optional_block=False,
             speedsAndFeeds=_speeds(feed_rate=0.1),
             cuttingParameters=GrooveRoughingCuttingParameters(
-                peckDepth=3.0, retract=1.0, dwellTime=0.5
+                peckDepth=3.0, toolClearance=ToolClearance(x=1.0, z=1.0), dwellTime=0.5
             ),
             roughingParameters=GrooveRoughingParameters(
                 profile_id=1,
@@ -206,7 +210,8 @@ def make_default_operation(op_type: str, order: int = 1, profiling_type=None):
         return GrooveBidirectional(
             order=order, type=op_type, generate_gcode=True, is_optional_block=False,
             speedsAndFeeds=_speeds(feed_rate=0.1),
-            cuttingParameters=GrooveBidirectionalCuttingParameters(doc=1.0, retract=1.0, dwellTime=0.0),
+            cuttingParameters=GrooveBidirectionalCuttingParameters(
+                doc=1.0, toolClearance=ToolClearance(x=1.0, z=1.0), dwellTime=0.0),
             groovingParameters=GrooveBidirectionalParameters(profile_id=1),
             stockToLeave=StockToLeave(stockToLeaveX=0.2, stockToLeaveZ=0.2),
             stockToLeaveEnabled=True,
@@ -216,7 +221,7 @@ def make_default_operation(op_type: str, order: int = 1, profiling_type=None):
         return GrooveFinishing(
             order=order, type=op_type, generate_gcode=True, is_optional_block=False,
             speedsAndFeeds=_speeds(feed_rate=0.1),
-            cuttingParameters=GrooveFinishingCuttingParameters(retract=1.0),
+            cuttingParameters=GrooveFinishingCuttingParameters(toolClearance=ToolClearance(x=1.0, z=1.0)),
             finishingParameters=GrooveFinishingParameters(
                 profile_id=1,
                 strategy=GrooveFinishingStrategy.TOWARDS_CENTER,
@@ -228,7 +233,7 @@ def make_default_operation(op_type: str, order: int = 1, profiling_type=None):
             speedsAndFeeds=_speeds(rpm=500),
             location=ThreadLocation.OD, thread_type="metric", pitch=1.0, starts=1,
             major_diameter=0.0, minor_diameter=0.0, z_start=0.0, z_end=0.0,
-            initial_doc=0.3, retract=1.0, spring_passes=2, depth_degression=1.0, taper_type=0, compound_angle=29.0,
+            initial_doc=0.3, tool_clearance=1.0, spring_passes=2, depth_degression=1.0, taper_type=0, compound_angle=29.0,
         )
     if op_type == "g33Threading":
         return G33Threading(
@@ -236,7 +241,7 @@ def make_default_operation(op_type: str, order: int = 1, profiling_type=None):
             speedsAndFeeds=_speeds(rpm=500),
             location=ThreadLocation.OD, thread_type="g33", pitch=1.0, starts=1,
             major_diameter=0.0, minor_diameter=0.0, z_start=0.0, z_end=0.0,
-            initial_doc=0.3, retract=1.0, spring_passes=2, minimum_radial_increment=0.0,
+            initial_doc=0.3, tool_clearance=1.0, spring_passes=2, minimum_radial_increment=0.0,
             taper_type=0, compound_angle=29.0,
             m1Parameters=M1Parameters(include_m1=False, inspect_position=InspectPosition.G28),
         )
@@ -261,7 +266,7 @@ def make_default_operation(op_type: str, order: int = 1, profiling_type=None):
             order=order, type=op_type, generate_gcode=True, is_optional_block=False,
             speedsAndFeeds=_speeds(rpm=500, feed_rate=0.05, feed_rate_2=0.02),
             partingParameters=PartingParameters(
-                xStart=0.0, xEnd=0.0, zPos=0.0, second_feed_x_pos=5.0, x_clearance=1.0
+                xStart=0.0, xEnd=0.0, zPos=0.0, second_feed_x_pos=5.0, toolClearance=1.0
             ),
             edgeBreak=EdgeBreak(blend_type=BlendType.NONE, chamfer_width=0.0, fillet_radius=0.0),
         )

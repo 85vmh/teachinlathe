@@ -31,7 +31,7 @@ def parting_toolpath(op: Parting, path: GcodeEmitter, tool=None):
     z_pos = parting.zPos - part_side_offset(tool)
     # the clearance is a radius, X a diameter: the blade starts and retracts
     # here
-    x_clear = x_start + 2 * parting.x_clearance
+    x_clear = x_start + 2 * parting.toolClearance
 
     path.codes(build_spindle_gcode(spindle, ""))
     path.code(build_feed_gcode(spindle.feed_rate))
