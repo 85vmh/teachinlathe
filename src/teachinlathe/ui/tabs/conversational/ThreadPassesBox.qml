@@ -23,6 +23,8 @@ CanvasBox {
     // the roughing passes of each start, and the starts
     property int   passCount: 0
     property int   starts: 1
+    // only radial, the strategy not to be changed (a Thread Repair's)
+    property bool  infeedLocked: false
 
     readonly property string passCountText: (starts > 1 ? starts + "×" : "") + passCount
                                             + (passCount === 1 ? " pass" : " passes")
@@ -60,6 +62,7 @@ CanvasBox {
             spacing: Theme.spacing
 
             ValueDropdown {
+                enabled: !root.infeedLocked
                 model: root.infeedNames
                 selectedIndex: root.infeeds.indexOf(root.infeed)
                 onPicked: function(index) { root.infeedEdited(root.infeeds[index]) }

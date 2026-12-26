@@ -50,6 +50,7 @@ Item {
         "defineRadialProfile": "define_radial_profile/RadialProfileDetailsView.qml",
         "drilling": "DrillingVisualDetailsView.qml",
         "g33Threading": "G33ThreadingVisualDetailsView.qml",
+        "threadRepair": "ThreadRepairDetailsView.qml",
         "parting": "PartingVisualDetailsView.qml",
         "tapping": "TappingVisualDetailsView.qml"
     })

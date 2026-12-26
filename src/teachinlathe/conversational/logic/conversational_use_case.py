@@ -39,6 +39,7 @@ from teachinlathe.conversational.model.data_types import (
     ProfilingType,
     Program,
     Tapping,
+    ThreadRepair,
     Turning,
     TurningFinish,
     operation_types,
@@ -85,6 +86,7 @@ from teachinlathe.conversational.model.updaters import (
     apply_profiling_parameters_update,
     apply_stock_to_leave_update,
     apply_tapping_update,
+    apply_thread_repair_update,
     apply_turning_cutting_update,
     apply_turning_geometry_update,
     apply_turnable_operation_update,
@@ -93,13 +95,15 @@ from teachinlathe.conversational.model.factories import make_default_operation
 from teachinlathe.conversational.model.operation_defaults import (
     defaults_key, profiling_type_of, remembered_values,
 )
-from teachinlathe.conversational.logic import program_tools
+from teachinlathe.conversational.logic import program_tools, thread_pick_up
+from teachinlathe.conversational.logic.thread_pick_up import PickUpRefusal
 from teachinlathe.conversational.store.operation_defaults_store import (
     OPERATION_DEFAULTS_FILE, OperationDefaultsStore,
 )
 from teachinlathe.conversational.store.program_loader import load_programs_from_folder
 from teachinlathe.conversational.store.program_store import save_program_to_disk
 from teachinlathe.core.ini_repository import ini_repository
+from teachinlathe.core.lathe_hal_component import TeachInLatheComponent
 
 log = logging.getLogger(__name__)
 
@@ -122,8 +126,14 @@ def _set_if_given(op, payload, key, attr, convert):
 
 
 class ConversationalUseCase:
-    def __init__(self, programs_dir: Optional[str] = None, ini=None, tools=None, defaults=None) -> None:
+    def __init__(self, programs_dir: Optional[str] = None, ini=None, tools=None, defaults=None,
+                 hal=None, positions=None) -> None:
         self._ini = ini_repository() if ini is None else ini
+        # where a thread is picked up from: the spindle's pins (the HAL
+        # component, a TeachInLatheComponent) and the axes' positions
+        # (Positions) - the machine's, made when first wanted, unless given others
+        self._hal = hal
+        self._positions = positions
         # the conversational programs, one JSON file each: the INI's
         # [TeachInLathe] CONVERSATIONAL_PROGRAMS, unless given another
         self.programs_dir = programs_dir or self._ini.conversational_programs_dir
@@ -158,6 +168,7 @@ class ConversationalUseCase:
             "parting": (Parting, self._update_parting),
             "tapping": (Tapping, self._update_tapping),
             "g33Threading": (G33Threading, self._update_g33_threading),
+            "threadRepair": (ThreadRepair, self._update_thread_repair),
         }
 
     def _tool_library(self):
@@ -717,6 +728,84 @@ class ConversationalUseCase:
             return None
         return self._tool_library().tool_in(int(entry.tool_holder_id))
 
+    # ── picking up a thread (Thread Repair) ────────────────────────────────
+
+    #: the spindle's pins a pick-up reads: its angle past the index
+    #: (spindle_angle.comp's, 0..360), whether an index has been seen, so
+    #: that angle means something, and whether it turns
+    _SPINDLE_PINS = (TeachInLatheComponent.PinSpindleOrientation,
+                     TeachInLatheComponent.PinSpindleAngleReferenced,
+                     TeachInLatheComponent.PinSpindleIsOn)
+
+    def _pins(self):
+        if self._hal is None:
+            self._hal = TeachInLatheComponent()
+        return self._hal.comp
+
+    def notify_spindle(self, callback) -> None:
+        """Call ``callback`` whenever the spindle's angle, whether it is
+        referenced or whether it turns changes."""
+        comp = self._pins()
+        for pin in self._SPINDLE_PINS:
+            comp.addListener(pin, callback)
+
+    def spindle_angle(self) -> float:
+        """The spindle's angle past its index, degrees, 0 <= angle < 360."""
+        return float(self._pins().getPin(TeachInLatheComponent.PinSpindleOrientation).value) % 360.0
+
+    def spindle_angle_referenced(self) -> bool:
+        """Whether the spindle's index has been seen: its angle means something."""
+        return bool(self._pins().getPin(TeachInLatheComponent.PinSpindleAngleReferenced).value)
+
+    def _spindle_turning(self) -> bool:
+        return bool(self._pins().getPin(TeachInLatheComponent.PinSpindleIsOn).value)
+
+    def positions(self):
+        """The axes' positions (Positions)."""
+        if self._positions is None:
+            from teachinlathe.core.positions_repository import Positions
+            self._positions = Positions()
+        return self._positions
+
+    def loaded_tool_signal(self):
+        """The signal the current loaded tool changes by."""
+        return self._tool_library().currentLoadedToolChanged
+
+    def loaded_tool(self):
+        """The current loaded tool: (its T number, 0 for none; whether it is
+        a threading tool, OD or ID)."""
+        from teachinlathe.tooling.model.data_types import ToolKind, kind_of
+        library = self._tool_library()
+        tool_no = int(library.current_loaded_tool or 0)
+        tool = library.tool_in(tool_no) if tool_no else None
+        threading = tool is not None and kind_of(tool) in (ToolKind.OD_THREADING, ToolKind.ID_THREADING)
+        return tool_no, threading
+
+    def _pick_up_inputs(self, program: Optional[Program], index: int):
+        entry = self.tool_entry(program, index)
+        tool_no = int(entry.tool_holder_id) if entry is not None else 0
+        return (tool_no, int(self._tool_library().current_loaded_tool or 0), self._spindle_turning(),
+                self.spindle_angle_referenced())
+
+    def pick_up_refusal(self, program: Optional[Program], index: int) -> Optional[PickUpRefusal]:
+        """Why the thread of the Thread Repair at ``index`` cannot be picked
+        up now; None when it can."""
+        return thread_pick_up.pick_up_refusal(*self._pick_up_inputs(program, index))
+
+    def pick_up_thread(self, program: Program, index: int):
+        """Where the thread of the Thread Repair at ``index`` is picked up if
+        it is now - the tool's tip and the spindle where they stand (a
+        ThreadReference, for its ``reference``) - or why it cannot be (a
+        PickUpRefusal)."""
+        result = thread_pick_up.pick_up(*self._pick_up_inputs(program, index),
+                                        z=self.positions().teachInZ(), spindle_angle=self.spindle_angle())
+        if isinstance(result, PickUpRefusal):
+            log.info("thread not picked up: %s", result.value)
+        else:
+            log.info("thread picked up with T%d at Z%.3f, spindle at %.1f deg",
+                     result.tool_no, result.z, result.spindle_angle)
+        return result
+
     def tool_of(self, program: Optional[Program], index: int):
         """The cutting tool (a CuttingTool) the operation at ``index`` cuts
         with; None with none, or one not as chosen."""
@@ -981,4 +1070,10 @@ class ConversationalUseCase:
     def _update_g33_threading(op, p):
         apply_turnable_operation_update(op, p)
         apply_g33_threading_update(op, p)
+        apply_m1_update(op.m1Parameters, p.get("m1_parameters"))
+
+    @staticmethod
+    def _update_thread_repair(op, p):
+        apply_turnable_operation_update(op, p)
+        apply_thread_repair_update(op, p)
         apply_m1_update(op.m1Parameters, p.get("m1_parameters"))

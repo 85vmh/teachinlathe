@@ -22,6 +22,7 @@ from teachinlathe.conversational.model.data_types import (
     Profiling,
     Program,
     Tapping,
+    ThreadRepair,
     Turning,
     TurningFinish,
 )
@@ -35,7 +36,7 @@ from .operations import (
     drilling_toolpath, facing_toolpath, g33_threading_toolpath, generate_define_profile_gcode,
     generate_knurling_gcode, groove_bidirectional_toolpath, groove_finishing_toolpath, groove_roughing_toolpath,
     generate_profiling_gcode, parting_toolpath, position_at_toolpath, tapping_toolpath,
-    profile_contour_toolpath, profile_roughing_toolpath,
+    profile_contour_toolpath, profile_roughing_toolpath, thread_repair_toolpath,
 )
 from .operations.groove_common import blade_touch_point_comment
 from .operations.profiling.operation_input import groove_cut, mounted_tool_of, profile_cut
@@ -367,6 +368,7 @@ _WRITERS = {
     Knurling: _lines(generate_knurling_gcode),
     Profiling: _lines(generate_profiling_gcode),
     G33Threading: _on_emitter(g33_threading_toolpath),
+    ThreadRepair: _on_emitter(thread_repair_toolpath),
     Parting: _write_parting,
     ProfileRoughing: _cut_on_emitter(profile_roughing_toolpath),
     ProfileContour: _cut_on_emitter(profile_contour_toolpath),

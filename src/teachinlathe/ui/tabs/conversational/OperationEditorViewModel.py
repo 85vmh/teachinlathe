@@ -22,6 +22,7 @@ from PyQt6.QtCore import QObject, QTimer, pyqtEnum, pyqtProperty, pyqtSignal, py
 
 from teachinlathe.conversational.logic.program_tools import Scope as ProgramToolScope
 from teachinlathe.conversational.logic.program_tools import ToolStatus
+from teachinlathe.conversational.logic.thread_pick_up import PickUpRefusal
 from teachinlathe.conversational.model import profile_editing
 from teachinlathe.conversational.model.data_types import (
     DIAGONAL_ANGLE_RANGE, MAX_PASSES_COUNT, InspectPosition, PredefinedPosition, ProfilingType, TaperLength,
@@ -163,6 +164,38 @@ class ThreadCut(QObject):
         tapers = {qml.value: domain for domain, qml in cls._TAPERS.items()}
         return cls._mapped(payload, lambda value: infeeds[int(value)].value,
                            lambda value: tapers[int(value)].value)
+
+
+class ThreadPickUp(QObject):
+    """A Thread Repair editor's pages (``ThreadPickUp.PickUp``: where the
+    thread is picked up, ``ThreadPickUp.Threading``: how it is cut) and why
+    its thread cannot be picked up now (``ThreadPickUp.NoTool``, ...;
+    ``ThreadPickUp.CanPickUp`` when it can)."""
+
+    @pyqtEnum
+    class Page(Enum):
+        PickUp = 0
+        Threading = 1
+
+    @pyqtEnum
+    class Refusal(Enum):
+        CanPickUp = 0
+        NoTool = 1
+        WrongTool = 2
+        SpindleTurning = 3
+        AngleNotReferenced = 4
+
+    _REFUSALS = {
+        None: Refusal.CanPickUp,
+        PickUpRefusal.NO_TOOL: Refusal.NoTool,
+        PickUpRefusal.WRONG_TOOL: Refusal.WrongTool,
+        PickUpRefusal.SPINDLE_TURNING: Refusal.SpindleTurning,
+        PickUpRefusal.ANGLE_NOT_REFERENCED: Refusal.AngleNotReferenced,
+    }
+
+    @classmethod
+    def refusal_for_qml(cls, refusal) -> int:
+        return cls._REFUSALS[refusal].value
 
 
 #: ``preview`` not made since the operation last changed.
@@ -872,6 +905,11 @@ class G33ThreadingEditorViewModel(ToolOperationEditorViewModel):
     def _from_qml(self, patch):
         return ThreadCut.from_qml(patch)
 
+    @pyqtProperty(bool, constant=True)
+    def isRepair(self):
+        """Whether it is a Thread Repair's editor."""
+        return False
+
     @pyqtProperty("QVariant", notify=passesChanged)
     def taperLengths(self):
         """The tapers' lengths along Z, {entry, exit}: 0 for none, or while
@@ -916,6 +954,135 @@ class G33ThreadingEditorViewModel(ToolOperationEditorViewModel):
             return ThreadForm(str(form or "").lower()).angle
         except ValueError:
             return ThreadForm.METRIC.angle
+
+
+class ThreadRepairEditorViewModel(G33ThreadingEditorViewModel):
+    """Thread Repair: a G33 thread cut again in the groove it was picked up
+    in. Two pages (``page``, a ThreadPickUp.Page): where the thread is picked
+    up - Done (``pickUp``) keeps where the tool's tip and the spindle stand -
+    and how it is cut, G33 Threading's cards. It opens on the first while
+    the thread is not picked up."""
+    update_type = "threadRepair"
+
+    pageChanged = pyqtSignal()
+    #: where the thread was picked up, or the tool it is cut with, changed
+    referenceChanged = pyqtSignal()
+    #: what the machine shows changed: the tip's Z, the spindle's angle,
+    #: whether it is referenced or turns, the current loaded tool
+    machineChanged = pyqtSignal()
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.operationChanged.connect(self.referenceChanged)
+        op = self._op
+        self._page = ThreadPickUp.Page.Threading if getattr(op, "reference", None) is not None \
+            else ThreadPickUp.Page.PickUp
+        self._machine = None
+        try:
+            self._use_case.notify_spindle(self._on_machine)
+            self._use_case.positions().notify(self._on_machine)
+            self._use_case.loaded_tool_signal().connect(self._on_machine)
+            # a tool chosen changes why it cannot be picked up
+            self.operationChanged.connect(self._on_machine)
+            self._machine_ok = True
+        except Exception:
+            # no machine (HAL) to pick a thread up on
+            self._machine_ok = False
+        self._machine = self._machine_now()
+
+    def _machine_now(self):
+        if not self._machine_ok:
+            return (0.0, 0.0, False, ThreadPickUp.Refusal.AngleNotReferenced.value, 0, False)
+        index = self._current_index()
+        refusal = self._use_case.pick_up_refusal(self._program, index) if index is not None and index >= 0 \
+            else PickUpRefusal.NO_TOOL
+        loaded_no, loaded_threading = self._use_case.loaded_tool()
+        return (round(self._use_case.positions().teachInZ(), 3), round(self._use_case.spindle_angle(), 1),
+                self._use_case.spindle_angle_referenced(), ThreadPickUp.refusal_for_qml(refusal), loaded_no, loaded_threading)
+
+    def _on_machine(self, *_):
+        machine = self._machine_now()
+        if machine != self._machine:
+            self._machine = machine
+            self.machineChanged.emit()
+
+    @pyqtProperty(bool, constant=True)
+    def isRepair(self):
+        return True
+
+    @pyqtProperty(int, notify=pageChanged)
+    def page(self):
+        """The page shown: a ThreadPickUp.Page."""
+        return self._page.value
+
+    @pyqtSlot()
+    def showPickUp(self):
+        """Back to where the thread is picked up; what it was picked up at
+        stays until it is picked up again."""
+        if self._page is not ThreadPickUp.Page.PickUp:
+            self._page = ThreadPickUp.Page.PickUp
+            self.pageChanged.emit()
+
+    @pyqtSlot()
+    def pickUp(self):
+        """Done: the thread picked up where the tool's tip and the spindle
+        stand now, and on to how it is cut - unless it cannot be (pickUpRefusal)."""
+        index = self._current_index()
+        if index is None or index < 0 or not self._machine_ok:
+            return
+        result = self._use_case.pick_up_thread(self._program, index)
+        if isinstance(result, PickUpRefusal):
+            self._on_machine()
+            return
+        self.edit({"reference": result.to_dict()})
+        self._page = ThreadPickUp.Page.Threading
+        self.pageChanged.emit()
+
+    @pyqtProperty(float, notify=machineChanged)
+    def liveZ(self):
+        """Where the tool's tip is along Z now, work coordinates."""
+        return self._machine[0]
+
+    @pyqtProperty(float, notify=machineChanged)
+    def spindleAngle(self):
+        """The spindle's angle past its index now, degrees."""
+        return self._machine[1]
+
+    @pyqtProperty(bool, notify=machineChanged)
+    def angleReferenced(self):
+        """Whether the spindle's index has been seen: its angle means something."""
+        return self._machine[2]
+
+    @pyqtProperty(int, notify=machineChanged)
+    def pickUpRefusal(self):
+        """Why the thread cannot be picked up now: a ThreadPickUp.Refusal,
+        CanPickUp when it can."""
+        return self._machine[3]
+
+    @pyqtProperty(int, notify=machineChanged)
+    def loadedToolNo(self):
+        """The T number of the current loaded tool, 0 for none."""
+        return self._machine[4]
+
+    @pyqtProperty(bool, notify=machineChanged)
+    def loadedToolIsThreading(self):
+        """Whether the current loaded tool is a threading tool."""
+        return self._machine[5]
+
+    @pyqtProperty(int, notify=referenceChanged)
+    def operationToolNo(self):
+        """The T number of the tool the operation cuts with, 0 with none."""
+        index = self._current_index()
+        entry = self._use_case.tool_entry(self._program, index) if index is not None and index >= 0 else None
+        return int(entry.tool_holder_id) if entry is not None else 0
+
+    @pyqtProperty("QVariant", notify=referenceChanged)
+    def reference(self):
+        """Where the thread was picked up, {z, spindle_angle, tool_no}; None
+        while it was not."""
+        op = self._op
+        reference = getattr(op, "reference", None)
+        return reference.to_dict() if reference is not None else None
 
 
 class PositionAtEditorViewModel(OperationEditorViewModel):
@@ -1100,6 +1267,7 @@ EDITORS = {
     "defineRadialProfile": DefineRadialProfileEditorViewModel,
     "drilling": DrillingEditorViewModel,
     "g33Threading": G33ThreadingEditorViewModel,
+    "threadRepair": ThreadRepairEditorViewModel,
     "parting": PartingEditorViewModel,
     "tapping": TappingEditorViewModel,
 }

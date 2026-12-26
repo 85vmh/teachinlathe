@@ -176,7 +176,8 @@ class AppWindow(QObject):
         ):
             qmlRegisterSingletonInstance(QML_MODULE, 1, 0, name, instance)
         # Types only for their enums (ToolCard.Moved, PauseToInspect.G30, ...): the editors make ToolCards.
-        from teachinlathe.ui.tabs.conversational.OperationEditorViewModel import PauseToInspect, ThreadCut, ToolCard
+        from teachinlathe.ui.tabs.conversational.OperationEditorViewModel import (
+            PauseToInspect, ThreadCut, ThreadPickUp, ToolCard)
         qmlRegisterUncreatableType(ToolCard, QML_MODULE, 1, 0, "an operation's editor makes it", "ToolCard")
         from teachinlathe.ui.tabs.tool_library.card_kind import CardKind
         qmlRegisterUncreatableType(CardKind, QML_MODULE, 1, 0, "a tool view's card is one", "CardKind")
@@ -188,6 +189,8 @@ class AppWindow(QObject):
                                    "PauseToInspect")
         qmlRegisterUncreatableType(ThreadCut, QML_MODULE, 1, 0, "the G33 Threading editor uses its enums",
                                    "ThreadCut")
+        qmlRegisterUncreatableType(ThreadPickUp, QML_MODULE, 1, 0, "the Thread Repair editor uses its enums",
+                                   "ThreadPickUp")
         from teachinlathe.ui.tabs.programs.optional_stop_type import OptionalStopType
         qmlRegisterUncreatableType(OptionalStopType, QML_MODULE, 1, 0, "the Optional Stop button uses its enum",
                                    "OptionalStop")

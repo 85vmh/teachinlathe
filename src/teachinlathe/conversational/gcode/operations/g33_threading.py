@@ -1,5 +1,6 @@
-from teachinlathe.conversational.model.data_types import G33Threading, ThreadLocation
+from teachinlathe.conversational.model.data_types import G33Threading, ThreadLocation, ThreadRepair
 from teachinlathe.conversational.gcode.g33_threading_pass_planner import plan_g33_threading_passes
+from teachinlathe.conversational.gcode.thread_phase import repair_start_angle
 
 from ..helpers.spindle import build_spindle_gcode
 from ..config import fmt
@@ -37,13 +38,47 @@ def _x_reference(op: G33Threading) -> float:
 
 
 def g33_threading_toolpath(op: G33Threading, path: GcodeEmitter, program=None):
+    """``op``'s G-code, and its moves, onto ``path`` (_threading_toolpath),
+    each start's passes from the index - a start after the first as much
+    further round as the starts are apart."""
+    _threading_toolpath(op, path)
+
+
+def thread_repair_toolpath(op: ThreadRepair, path: GcodeEmitter, program=None):
+    """A Thread Repair's G-code onto ``path``: a G33 thread's, every pass
+    starting at the spindle angle that puts the tool in the groove it was
+    picked up in (repair_start_angle); refused while it was not."""
+    reference = op.reference
+    if reference is None:
+        path.error("Thread Repair -- the thread is not picked up")
+        return
+    tool = program.tool_of(op) if program is not None else None
+    if tool is not None and int(tool.tool_holder_id) != reference.tool_no:
+        path.error(f"Thread Repair -- the thread was picked up with T{reference.tool_no}, "
+                   f"not with T{tool.tool_holder_id}: pick it up again")
+        return
+    path.code(f"(Thread picked up with T{reference.tool_no} at Z{fmt(reference.z)}, "
+              f"spindle at {fmt(reference.spindle_angle)} deg)")
+    z_direction = -1.0 if op.z_end < op.z_start else 1.0
+
+    def start_angle(thread_pass, lead_in_revs):
+        return repair_start_angle(reference, thread_pass.zStart, op.lead, z_direction,
+                                  op.speedsAndFeeds.direction, lead_in_revs)
+
+    _threading_toolpath(op, path, start_angle)
+
+
+def _threading_toolpath(op: G33Threading, path: GcodeEmitter, start_angle=None):
     """``op``'s G-code, and its moves, onto ``path``: each pass of the plan
     (plan_g33_threading_passes), for each start, as G76 makes one - from
     where it comes out to (_tool_clearance_x), in down its entry taper or at a
     rapid, along Z synchronized with the spindle (G33), out up its exit taper
     or at a rapid, and back to where it started; after the last of a
     left-hand thread to Z End. The tapers and the move in before the entry
-    taper are G33s chained to the cut: only the first waits for the index."""
+    taper are G33s chained to the cut: only the first waits for the index.
+    ``start_angle(thread_pass, lead_in_revs)``: the spindle angle a pass's
+    first start starts at, ``lead_in_revs`` the turns its chain goes before
+    it moves along Z; None: at the index."""
     x_reference = _x_reference(op)
     starts = max(1, int(op.starts or 1))
     lead = op.lead
@@ -96,8 +131,12 @@ def g33_threading_toolpath(op: G33Threading, path: GcodeEmitter, program=None):
     for pass_index, thread_pass in enumerate(passes):
         clearance_x = _tool_clearance_x(op, thread_pass)
         entry, exit_ = thread_pass.entryLength, thread_pass.exitLength
+        # the move in before the entry taper: along X alone, synchronized
+        radial_entry = entry > 0 and float(fmt(clearance_x)) != float(fmt(thread_pass.xTaper))
+        lead_in_revs = abs(clearance_x - thread_pass.xTaper) / 2.0 / thread_pass.entryPitch if radial_entry else 0.0
+        first_angle = start_angle(thread_pass, lead_in_revs) if start_angle is not None else 0.0
         for start_index in range(starts):
-            lead_angle_offset = lead_angle_step * start_index
+            lead_angle_offset = (first_angle + lead_angle_step * start_index) % 360.0
             pass_comment = f"{thread_pass.type.value.lower()} pass #{thread_pass.index}"
             if starts > 1:
                 pass_comment = f"{pass_comment}, start #{start_index + 1}"
@@ -109,7 +148,7 @@ def g33_threading_toolpath(op: G33Threading, path: GcodeEmitter, program=None):
             path.rapid(clearance_x, thread_pass.zStart)
             angle = lead_angle_offset
             if entry > 0:
-                if float(fmt(clearance_x)) != float(fmt(thread_pass.xTaper)):
+                if radial_entry:
                     path.thread(x=thread_pass.xTaper, pitch=thread_pass.entryPitch, angle=angle)
                     angle = None
                 path.thread(thread_pass.zStart + z_direction * entry, thread_pass.entryPitch, angle,

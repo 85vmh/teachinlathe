@@ -49,6 +49,8 @@ REMEMBERED: Dict[str, Tuple[Tuple[Optional[str], Tuple[str, ...]], ...]] = {
     "knurling": (_SPEEDS, _M1, ("cutting_parameters", ("doc", "tool_clearance"))),
     "g33Threading": ((None, ("infeed", "compound_angle", "initial_doc", "spring_passes")),
                      ("entry_taper", _TAPER_FIELDS), ("exit_taper", _TAPER_FIELDS)),
+    "threadRepair": ((None, ("initial_doc", "spring_passes")),
+                     ("entry_taper", _TAPER_FIELDS), ("exit_taper", _TAPER_FIELDS)),
 }
 
 #: The types remembered apart for an OD and an ID profile.

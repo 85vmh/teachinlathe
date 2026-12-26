@@ -2184,14 +2184,14 @@ class G33Threading(TurnableOperation):
     entry_taper: ThreadTaper = field(default_factory=ThreadTaper)
     exit_taper: ThreadTaper = field(default_factory=ThreadTaper)
 
-    @staticmethod
-    def from_dict(data: Dict[str, Any]) -> "G33Threading":
+    @classmethod
+    def from_dict(cls, data: Dict[str, Any]) -> "G33Threading":
         speeds_and_feeds = TurnableOperation._parse_speeds_and_feeds(data)
         m1_parameters = M1Parameters.from_dict(
             data.get("m1_parameters") or {"include_m1": False}
         )
         d = dict(data)
-        return G33Threading(
+        return cls(
             order=int(d["order"]),
             type=d["type"],
             generate_gcode=bool(d.get("generate_gcode", True)),
@@ -2265,6 +2265,58 @@ class G33Threading(TurnableOperation):
     def display_name(self) -> str:
         """What the operation is called, in the program's list and its G-code."""
         return f"G33 Threading (P: {self.pitch})"
+
+
+@dataclass(frozen=True)
+class ThreadReference:
+    """Where a thread already cut was picked up: the threading tool's tip
+    put in the middle of its groove, the spindle stopped - ``z`` where the
+    tip stood (work coordinates), ``spindle_angle`` the spindle's angle past
+    its index then (degrees, 0..360) and ``tool_no`` the tool it was done
+    with, whose tip ``z`` is."""
+    z: float
+    spindle_angle: float
+    tool_no: int
+
+    @staticmethod
+    def from_dict(data) -> Optional["ThreadReference"]:
+        if not isinstance(data, dict):
+            return None
+        try:
+            return ThreadReference(z=float(data["z"]), spindle_angle=float(data["spindle_angle"]) % 360.0,
+                                   tool_no=int(data["tool_no"]))
+        except (KeyError, TypeError, ValueError):
+            return None
+
+    def to_dict(self) -> Dict[str, Any]:
+        return {"z": float(self.z), "spindle_angle": float(self.spindle_angle), "tool_no": int(self.tool_no)}
+
+
+@dataclass
+class ThreadRepair(G33Threading):
+    """A thread already cut, cut again in its own groove: a G33 thread whose
+    every pass starts at the spindle angle (G33's D) that puts the tool on the
+    groove it was picked up in (``reference``). Its passes go in radially
+    only (CONSTANT_DEPTH), each from Z Start, so that angle is every pass's."""
+    reference: Optional[ThreadReference] = None
+
+    def __post_init__(self):
+        self.infeed = ThreadInfeed.CONSTANT_DEPTH
+        self.compound_angle = 0.0
+
+    @classmethod
+    def from_dict(cls, data: Dict[str, Any]) -> "ThreadRepair":
+        op = super().from_dict(data)
+        op.reference = ThreadReference.from_dict(data.get("reference"))
+        return op
+
+    def to_dict(self) -> Dict[str, Any]:
+        base = super().to_dict()
+        base["reference"] = self.reference.to_dict() if self.reference is not None else None
+        return base
+
+    def display_name(self) -> str:
+        return f"Thread Repair (P: {self.pitch})"
 
 
 # -------------------------------- Drilling -----------------------------------
@@ -2528,6 +2580,7 @@ operation_types: Dict[str, Type[Operation]] = {
     "grooveBidirectional": GrooveBidirectional,
     "grooveFinishing": GrooveFinishing,
     "g33Threading": G33Threading,
+    "threadRepair": ThreadRepair,
     "drilling": Drilling,
     "tapping": Tapping,
     "parting": Parting

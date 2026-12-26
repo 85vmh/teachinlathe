@@ -32,6 +32,10 @@ Item {
     required property var editor
     readonly property var op: editor.operation
 
+    // a Thread Repair's how it is cut (ThreadRepairDetailsView): the thread
+    // picked up in place of the tool, no OD / ID, the infeed radial
+    readonly property bool repair: editor.isRepair
+
     // the program header's stock
     readonly property var workpiece: editor.workpiece || ({})
     // the tool it cuts with, as its Tool Library card shows it: editor.toolCard,
@@ -56,6 +60,10 @@ Item {
     readonly property int    infeed: op.infeed !== undefined ? Number(op.infeed) : ThreadCut.ConstantArea
     readonly property var    entryTaper: op.entry_taper || ({})
     readonly property var    exitTaper: op.exit_taper || ({})
+
+    // a Thread Repair's: where the thread was picked up; NaN for none
+    readonly property real pickUpZ: repair && editor.reference ? Number(editor.reference.z) : NaN
+    readonly property color pickUpColor: "#6a1b9a"
 
     // the boxes' and their marks' colours
     readonly property color zStartColor:  "#1565c0"
@@ -184,7 +192,10 @@ Item {
                     { polyline: root.thread.crests, color: "#455a64", lineWidth: 1, visible: mirrorAcrossCenterline },
                     { polyline: root.thread.roots, color: "#ef6c00", lineWidth: 1, visible: mirrorAcrossCenterline },
                     // the face, where the thread is clipped at Z0
-                    { polyline: root.thread.face, color: "#455a64", visible: mirrorAcrossCenterline }
+                    { polyline: root.thread.face, color: "#455a64", visible: mirrorAcrossCenterline },
+                    // a Thread Repair's: where the thread was picked up
+                    { line: true, x: zLineDiameter, z: root.drawnZ(root.pickUpZ), color: root.pickUpColor,
+                      visible: !isNaN(root.pickUpZ) }
                 ]
                 // Major Ø then Minor Ø in front of the stock, each at the middle
                 // of its extension lines. Mirrored only
@@ -249,7 +260,7 @@ Item {
                     function cardAtContentY(position) {
                         for (var i = 0; i < cards.length; i++) {
                             var card = cards[i]
-                            if (card.y < position && card.y + card.height > position)
+                            if (card.visible && card.y < position && card.y + card.height > position)
                                 return card
                         }
                         return null
@@ -263,8 +274,10 @@ Item {
                         width: parent.width
                         spacing: Theme.spacingSmall
 
+                        // a Thread Repair's on its first page (ThreadPickUpView)
                         ThreadLocationBox {
                             id: locationBox
+                            visible: !root.repair
                             Layout.alignment: Qt.AlignRight
                             location: root.location
                             onLocationEdited: function(value) { root.editor.edit({ location: value }) }
@@ -319,6 +332,8 @@ Item {
                             accent: root.docColor
                             docColor: root.docColor
                             infeed: root.infeed
+                            // a Thread Repair's always radial
+                            infeedLocked: root.repair
                             initialDoc: root.initialDoc
                             infeedAngle: root.compoundAngle
                             springPasses: root.springPasses
@@ -376,13 +391,27 @@ Item {
 
                 // the tool it cuts with, at the top, in the middle; tapped, to
                 // pick it - an OD or an ID threading tool, as the thread is
+                // a Thread Repair's on its first page (ThreadPickUpView):
+                // here, the thread picked up in its place
                 OperationToolBox {
+                    visible: !root.repair
                     editor: root.editor
                     pickerWidth: root.width
                     x: (profileCanvas.width - width) / 2
                     // lined up with the view buttons, as tall as they are
                     y: viewButtons.y
                     rowHeight: viewButtons.height
+                }
+
+                // the thread picked up, and with which tool; tapped, back to
+                // where it is picked up
+                ThreadPickedUpBox {
+                    visible: root.repair
+                    toolNo: root.repair && root.editor.reference ? root.editor.reference.tool_no : 0
+                    x: (profileCanvas.width - width) / 2
+                    y: viewButtons.y
+                    rowHeight: viewButtons.height
+                    onClicked: root.editor.showPickUp()
                 }
 
                 // zoom, fit to screen and mirror - top-left, as on every profile canvas

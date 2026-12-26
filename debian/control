@@ -36,6 +36,7 @@ Depends: ${python3:Depends}, ${misc:Depends},
 # fails to load, so it is named explicitly.
  qml6-module-qtquick-templates,
  qml6-module-qtquick-layouts,
+ qml6-module-qtquick-shapes,
  qml6-module-qtquick-window,
  qml6-module-qt5compat-graphicaleffects,
 # QtQuick imports QtQml, which in turn needs these two, yet no qml6 package

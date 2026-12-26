@@ -63,6 +63,13 @@ TappingVisualDetailsView 1.0 TappingVisualDetailsView.qml
 ThreadDiametersBox 1.0 ThreadDiametersBox.qml
 ThreadLocationBox 1.0 ThreadLocationBox.qml
 ThreadPassesBox 1.0 ThreadPassesBox.qml
+ThreadPickUpCanvas 1.0 ThreadPickUpCanvas.qml
+ThreadPickUpDoneButton 1.0 ThreadPickUpDoneButton.qml
+ThreadPickUpInstructions 1.0 ThreadPickUpInstructions.qml
+ThreadPickUpMachineBox 1.0 ThreadPickUpMachineBox.qml
+ThreadPickUpView 1.0 ThreadPickUpView.qml
+ThreadPickedUpBox 1.0 ThreadPickedUpBox.qml
+ThreadRepairDetailsView 1.0 ThreadRepairDetailsView.qml
 ThreadTaperBox 1.0 ThreadTaperBox.qml
 ToolBox 1.0 ToolBox.qml
 ToolClearanceBox 1.0 ToolClearanceBox.qml

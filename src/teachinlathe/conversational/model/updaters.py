@@ -13,6 +13,7 @@ from teachinlathe.conversational.model.data_types import (
     Strategy,
     TaperLength,
     ThreadInfeed,
+    ThreadReference,
     ThreadLocation,
     TurningBlend,
     clamp_diagonal_angle,
@@ -324,6 +325,17 @@ def apply_g33_threading_update(op, payload):
     _set_attr_if_present(op, payload, "infeed", coerce=ThreadInfeed.of)
     apply_thread_taper_update(op.entry_taper, payload.get("entry_taper"))
     apply_thread_taper_update(op.exit_taper, payload.get("exit_taper"))
+
+
+def apply_thread_repair_update(op, payload):
+    """A Thread Repair's fields that ``payload`` has: a G33 thread's, but its
+    infeed always radial (ThreadRepair keeps it so), and where the thread was
+    picked up (``reference``: a dict, or None to forget it)."""
+    if op is None or not isinstance(payload, dict):
+        return
+    apply_g33_threading_update(op, {k: v for k, v in payload.items() if k not in ("infeed", "compound_angle")})
+    if "reference" in payload:
+        op.reference = ThreadReference.from_dict(payload["reference"])
 
 
 def apply_thread_taper_update(taper, payload):

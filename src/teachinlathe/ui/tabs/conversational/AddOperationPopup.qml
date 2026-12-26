@@ -53,6 +53,7 @@ Popup {
         { label: "BiDirectional Grooving", type: "grooveBidirectional" },
         { label: "Groove Finishing", type: "grooveFinishing"  },
         { label: "G33 Threading",    type: "g33Threading"    },
+        { label: "Thread Repair",    type: "threadRepair"    },
         { label: "Drilling",         type: "drilling"        },
         { label: "Tapping",          type: "tapping"         },
         { label: "Parting",          type: "parting"         }

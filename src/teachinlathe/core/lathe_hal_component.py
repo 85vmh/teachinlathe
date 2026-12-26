@@ -32,6 +32,9 @@ class TeachInLatheComponent:
     PinSpindleIsOn = 'spindle.is-on'
     PinSpindleResetRequired = 'spindle.reset-required'
     PinSpindleOrientation = 'spindle.orientation'
+    # Whether spindle.orientation is the angle past the index: high once the
+    # index has been seen (spindle_angle.comp's referenced).
+    PinSpindleAngleReferenced = 'spindle.angle-referenced'
     # The current workholding's oriented stop (WorkholdingUseCase): while
     # orient-on-stop is on, the spindle is to stop at orient-angle (degrees).
     PinSpindleOrientOnStop = 'spindle.orient-on-stop'
@@ -120,6 +123,7 @@ class TeachInLatheComponent:
         self.comp.addPin(self.PinSpindleIsOn, 'bit', 'in')
         self.comp.addPin(self.PinSpindleResetRequired, 'bit', 'in')
         self.comp.addPin(self.PinSpindleOrientation, 'float', 'in')
+        self.comp.addPin(self.PinSpindleAngleReferenced, 'bit', 'in')
         self.comp.addPin(self.PinSpindleOrientOnStop, 'bit', 'out')
         self.comp.addPin(self.PinSpindleOrientAngle, 'float', 'out')
         self.comp.addPin(self.PinSpindleIsFirstGear, 'bit', 'in')

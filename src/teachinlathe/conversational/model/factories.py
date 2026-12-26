@@ -55,6 +55,7 @@ from teachinlathe.conversational.model.data_types import (
     Tapping,
     TappingParameters,
     ThreadLocation,
+    ThreadRepair,
     ToolClearance,
     Turning,
     TurningBlend,
@@ -234,6 +235,16 @@ def make_default_operation(op_type: str, order: int = 1, profiling_type=None):
             major_diameter=0.0, minor_diameter=0.0, z_start=0.0, z_end=0.0,
             initial_doc=0.3, tool_clearance=1.0, spring_passes=2, minimum_radial_increment=0.0,
             compound_angle=29.0,
+            m1Parameters=M1Parameters(include_m1=False, inspect_position=InspectPosition.G28),
+        )
+    if op_type == "threadRepair":
+        return ThreadRepair(
+            order=order, type=op_type, generate_gcode=True, is_optional_block=False,
+            speedsAndFeeds=_speeds(rpm=500),
+            location=ThreadLocation.OD, pitch=1.0, starts=1,
+            major_diameter=0.0, minor_diameter=0.0, z_start=0.0, z_end=0.0,
+            initial_doc=0.3, tool_clearance=1.0, spring_passes=2, minimum_radial_increment=0.0,
+            compound_angle=0.0,
             m1Parameters=M1Parameters(include_m1=False, inspect_position=InspectPosition.G28),
         )
     if op_type == "drilling":
